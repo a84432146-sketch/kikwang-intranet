@@ -79,7 +79,6 @@
     }
     .b-gray { background: #e5e7eb; color: #374151; }
     .b-blue { background: #dbeafe; color: #1e40af; }
-    .b-indigo { background: #e0e7ff; color: #3730a3; }
     .b-green { background: #dcfce7; color: #166534; }
     .b-yellow { background: #fef3c7; color: #92400e; }
     .b-red { background: #fee2e2; color: #991b1b; }
@@ -110,7 +109,6 @@
       display: inline-flex; align-items: center; gap: 5px;
     }
     .cal-chip.on-sch { background: #dbeafe; border-color: #3b82f6; color: #1e40af; }
-    .cal-chip.on-rev { background: #e0e7ff; border-color: #6366f1; color: #3730a3; }
     .cal-chip.on-lv  { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
 
     .date-range-row {
@@ -173,23 +171,22 @@
       font-weight: 600;
     }
     .ev-sch { background: #dbeafe; color: #1e40af; }
-    .ev-rev { background: #e0e7ff; color: #3730a3; }
     .ev-lv  { background: #fef3c7; color: #92400e; }
     .ev-more { font-size: 9.5px; color: #4b5563; font-weight: bold; padding-left: 2px; }
 
-    /* 하단 고정 탭바 */
+    /* 하단 고정 탭바 (5개 메뉴) */
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; height: 64px; z-index: 40;
       background: #ffffff; border-top: 1px solid #d1d5db;
-      display: grid; grid-template-columns: repeat(6, 1fr);
+      display: grid; grid-template-columns: repeat(5, 1fr);
     }
     .nav-btn {
       border: none; background: none; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 2px;
-      font-size: 10.5px; color: #6b7280; font-weight: bold; cursor: pointer; padding: 4px 1px;
+      font-size: 11px; color: #6b7280; font-weight: bold; cursor: pointer; padding: 4px 1px;
     }
     .nav-btn.active { color: #111827; background: #f3f4f6; }
-    .nav-icon { font-size: 17px; line-height: 1; }
+    .nav-icon { font-size: 18px; line-height: 1; }
 
     /* 모달 */
     .modal-bg {
@@ -276,7 +273,6 @@
 
     <div class="bottom-nav">
       <button class="nav-btn active" id="nav-schedule" onclick="setTab('schedule')"><span class="nav-icon">📋</span><span>일정공정</span></button>
-      <button class="nav-btn" id="nav-review" onclick="setTab('review')"><span class="nav-icon">🔍</span><span>검토공정</span></button>
       <button class="nav-btn" id="nav-calendar" onclick="setTab('calendar')"><span class="nav-icon">🗓️</span><span>캘린더</span></button>
       <button class="nav-btn" id="nav-share" onclick="setTab('share')"><span class="nav-icon">🤝</span><span>업무공유</span></button>
       <button class="nav-btn" id="nav-leave" onclick="setTab('leave')"><span class="nav-icon">📝</span><span>휴가결재</span></button>
@@ -312,7 +308,7 @@
     function callServer(action, params) {
       return new Promise(function(resolve, reject) {
         const controller = new AbortController();
-        const timer = setTimeout(function() { controller.abort(); }, 20000);
+        const timer = setTimeout(function() { controller.abort(); }, 60000);
 
         fetch(WEB_APP_URL, {
           method: 'POST',
@@ -353,6 +349,7 @@
 
     let authToken = safeStorageGet('kg_mobile_token');
     let db = null;
+    let scheduleLoaded = false;
     let secondaryLoaded = false;
     let currentTab = 'schedule';
     let pageLimit = 100;
@@ -395,7 +392,6 @@
 
     let filterState = {
       scheduleStatus: '전체', scheduleQuery: '',
-      reviewStatus: '전체', reviewQuery: '',
       shareFilter: '미승인', shareQuery: '',
       leaveType: '전체'
     };
@@ -405,7 +401,6 @@
       month: initM,
       selectedDate: todayStrInit,
       showSchedule: true,
-      showReview: true,
       showLeave: true,
       nameQuery: '',
       startDate: '',
@@ -434,6 +429,7 @@
       btn.textContent = loading ? '로그인 확인 중...' : '로그인';
     }
 
+    // 1. PIN 인증만 먼저 끝내고 즉시 메인 화면 진입
     function doLogin() {
       const pin = document.getElementById('pinInput').value;
       document.getElementById('loginErr').textContent = '';
@@ -441,9 +437,29 @@
 
       callServer('login', { pin: pin })
         .then(function(res) {
+          setLoginBtnState(false);
           authToken = res.token;
           safeStorageSet('kg_mobile_token', authToken);
-          refreshData(false);
+
+          db = {
+            user: res.user,
+            elecTeam: res.elecTeam || [],
+            mechTeam: res.mechTeam || [],
+            orgList: res.orgList || [],
+            scheduleList: [],
+            projectNames: [],
+            shareList: [],
+            leaveList: [],
+            noticeList: []
+          };
+
+          document.getElementById('loginView').style.display = 'none';
+          document.getElementById('appView').style.display = 'block';
+          document.getElementById('userInfo').textContent =
+            `${db.user.name} ${db.user.rank} (${db.user.team})`;
+
+          render();
+          refreshData(true); // 메인 화면 진입 후 시트 데이터 백그라운드 로드
         })
         .catch(function(err) {
           setLoginBtnState(false);
@@ -454,6 +470,7 @@
     function doLogout(errMsg) {
       authToken = '';
       db = null;
+      scheduleLoaded = false;
       secondaryLoaded = false;
       safeStorageRemove('kg_mobile_token');
       setLoginBtnState(false);
@@ -472,11 +489,11 @@
           setLoginBtnState(false);
           db = Object.assign({
             projectNames: [],
-            reviewList: [],
             shareList: [],
             leaveList: [],
             noticeList: []
           }, db || {}, initRes);
+          scheduleLoaded = true;
 
           document.getElementById('loginView').style.display = 'none';
           document.getElementById('appView').style.display = 'block';
@@ -495,7 +512,6 @@
             .then(function(secRes) {
               if (!db || !secRes) return;
               db.projectNames = secRes.projectNames || [];
-              db.reviewList = secRes.reviewList || [];
               db.shareList = secRes.shareList || [];
               db.leaveList = secRes.leaveList || [];
               db.noticeList = secRes.noticeList || [];
@@ -503,7 +519,7 @@
 
               if (currentTab === 'calendar' && document.getElementById('calDynamicArea')) {
                 renderCalendarBody();
-              } else if (currentTab === 'review' || currentTab === 'share') {
+              } else if (currentTab === 'share') {
                 if (document.getElementById('listContainer')) renderListOnly();
                 else render();
               } else if (currentTab === 'leave' || currentTab === 'notice') {
@@ -513,7 +529,8 @@
             .catch(function() {});
         })
         .catch(function(err) {
-          doLogout(err.message);
+          if (!db) doLogout(err.message);
+          else showToast('동기화 지연: ' + err.message, true);
         });
     }
 
@@ -528,7 +545,6 @@
     }
 
     function badgeHtml(text) {
-
       if (text === '완료' || text === '승인' || text === '승인완료' || text === '최종보고완료')
         return `<span class="badge b-green">${text}</span>`;
       if (text === '진행' || text === '결재진행중')
@@ -548,15 +564,11 @@
       if (!db) return;
       const root = document.getElementById('mainContent');
 
-      if (currentTab === 'schedule' || currentTab === 'review') {
-        const isSch = currentTab === 'schedule';
-        const statusKey = isSch ? 'scheduleStatus' : 'reviewStatus';
-        const queryKey = isSch ? 'scheduleQuery' : 'reviewQuery';
-        const st = filterState[statusKey];
-
+      if (currentTab === 'schedule') {
+        const st = filterState.scheduleStatus;
         root.innerHTML = `
           <div class="toolbar">
-            <input type="text" id="liveSearchInput" placeholder="거래처·프로젝트·담당자 검색" value="${esc(filterState[queryKey])}">
+            <input type="text" id="liveSearchInput" placeholder="거래처·프로젝트·담당자 검색" value="${esc(filterState.scheduleQuery)}">
             <select id="liveStatusSelect">
               <option value="전체" ${st==='전체'?'selected':''}>상태: 전체</option>
               <option value="진행" ${st==='진행'?'selected':''}>진행</option>
@@ -569,12 +581,12 @@
         `;
 
         document.getElementById('liveSearchInput').addEventListener('input', function(e) {
-          filterState[queryKey] = e.target.value;
+          filterState.scheduleQuery = e.target.value;
           pageLimit = 100;
           renderListOnly();
         });
         document.getElementById('liveStatusSelect').addEventListener('change', function(e) {
-          filterState[statusKey] = e.target.value;
+          filterState.scheduleStatus = e.target.value;
           pageLimit = 100;
           renderListOnly();
         });
@@ -671,10 +683,6 @@
           onclick="calState.showSchedule=!calState.showSchedule; renderCalendarChips(); renderCalendarBody();">
           ${calState.showSchedule ? '☑' : '☐'} 일정DB
         </button>
-        <button type="button" class="cal-chip ${calState.showReview ? 'on-rev' : ''}"
-          onclick="calState.showReview=!calState.showReview; renderCalendarChips(); renderCalendarBody();">
-          ${calState.showReview ? '☑' : '☐'} 검토DB
-        </button>
         <button type="button" class="cal-chip ${calState.showLeave ? 'on-lv' : ''}"
           onclick="calState.showLeave=!calState.showLeave; renderCalendarChips(); renderCalendarBody();">
           ${calState.showLeave ? '☑' : '☐'} 휴가·외근·야근
@@ -686,7 +694,6 @@
       const today = getKstTodayStr();
       const [y, m] = today.split('-').map(Number);
       calState.showSchedule = true;
-      calState.showReview = true;
       calState.showLeave = true;
       calState.nameQuery = '';
       calState.startDate = '';
@@ -755,25 +762,6 @@
             startDate: it.deliveryDate,
             endDate: it.deliveryDate,
             pillLabel: `[일정] ${it.project}`,
-            raw: it
-          });
-        });
-      }
-
-      if (calState.showReview && db.reviewList) {
-        db.reviewList.forEach(it => {
-          if (!it.deliveryDate) return;
-          if (sDate && it.deliveryDate < sDate) return;
-          if (eDate && it.deliveryDate > eDate) return;
-          if (q) {
-            const hay = `${it.elecManager} ${it.mechManager} ${it.project} ${it.client}`.toLowerCase();
-            if (!hay.includes(q)) return;
-          }
-          events.push({
-            kind: 'review',
-            startDate: it.deliveryDate,
-            endDate: it.deliveryDate,
-            pillLabel: `[검토] ${it.project}`,
             raw: it
           });
         });
@@ -872,7 +860,7 @@
 
         const numCls = ['cal-day-num', c.dow === 0 ? 'sun' : (c.dow === 6 ? 'sat' : '')].filter(Boolean).join(' ');
         const pills = c.dayEvents.slice(0, 3).map(ev => {
-          const pCls = ev.kind === 'schedule' ? 'ev-sch' : (ev.kind === 'review' ? 'ev-rev' : 'ev-lv');
+          const pCls = ev.kind === 'schedule' ? 'ev-sch' : 'ev-lv';
           return `<div class="ev-pill ${pCls}">${esc(ev.pillLabel)}</div>`;
         }).join('');
         const moreHtml = c.dayEvents.length > 3 ? `<div class="ev-more">+${c.dayEvents.length - 3}건</div>` : '';
@@ -911,19 +899,15 @@
       `;
 
       if (targetEvents.length === 0) {
-        html += `<div class="card" style="text-align:center; color:#6b7280; font-size:13px;">${secondaryLoaded ? '해당 조건의 일정이 없습니다.' : '데이터 불러오는 중...'}</div>`;
+        html += `<div class="card" style="text-align:center; color:#6b7280; font-size:13px;">${(scheduleLoaded && secondaryLoaded) ? '해당 조건의 일정이 없습니다.' : '데이터 불러오는 중...'}</div>`;
       } else {
         targetEvents.slice(0, 100).forEach(ev => {
           const it = ev.raw;
-          if (ev.kind === 'schedule' || ev.kind === 'review') {
-            const sheetName = ev.kind === 'schedule' ? '일정DB' : '검토DB';
-            const tag = ev.kind === 'schedule'
-              ? `<span class="badge b-blue">일정DB</span>`
-              : `<span class="badge b-indigo">검토DB</span>`;
+          if (ev.kind === 'schedule') {
             html += `
-              <div class="card" onclick="openProcessModal('${sheetName}', ${it.rowNum})">
+              <div class="card" onclick="openProcessModal(${it.rowNum})">
                 <div class="card-top">
-                  <div class="card-client">${tag} ${esc(it.client || '-')} · 납품 ${esc(it.deliveryDate)}</div>
+                  <div class="card-client"><span class="badge b-blue">일정DB</span> ${esc(it.client || '-')} · 납품 ${esc(it.deliveryDate)}</div>
                   ${badgeHtml(it.status)}
                 </div>
                 <div class="card-title">${esc(it.project)}</div>
@@ -1006,19 +990,16 @@
       const container = document.getElementById('listContainer');
       if (!container || !db) return;
 
-      if (currentTab === 'schedule' || currentTab === 'review') {
-        const sheetName = currentTab === 'schedule' ? '일정DB' : '검토DB';
-        const isSch = sheetName === '일정DB';
-        const list = isSch ? db.scheduleList : db.reviewList;
-        const st = filterState[isSch ? 'scheduleStatus' : 'reviewStatus'];
-        const q = filterState[isSch ? 'scheduleQuery' : 'reviewQuery'].trim().toLowerCase();
-
-        if (!isSch && !secondaryLoaded && list.length === 0) {
-          container.innerHTML = `<div class="card" style="text-align:center; color:#6b7280;">검토공정 데이터를 불러오는 중입니다...</div>`;
+      if (currentTab === 'schedule') {
+        if (!scheduleLoaded && db.scheduleList.length === 0) {
+          container.innerHTML = `<div class="card" style="text-align:center; color:#6b7280;">일정공정 데이터를 불러오는 중입니다...</div>`;
           return;
         }
 
-        const filtered = list.filter(it => {
+        const st = filterState.scheduleStatus;
+        const q = filterState.scheduleQuery.trim().toLowerCase();
+
+        const filtered = db.scheduleList.filter(it => {
           if (st !== '전체' && it.status !== st) return false;
           if (q) {
             const hit = (it.client + ' ' + it.project + ' ' + it.elecManager + ' ' + it.mechManager + ' ' + it.workDesc).toLowerCase().includes(q);
@@ -1027,10 +1008,10 @@
           return true;
         });
 
-        let html = `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">총 ${filtered.length}건 (접수일자 최신순)</div>`;
+        let html = `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">최근 ${filtered.length}건 (접수일자 최신순)</div>`;
         filtered.slice(0, pageLimit).forEach(it => {
           html += `
-            <div class="card" onclick="openProcessModal('${sheetName}', ${it.rowNum})">
+            <div class="card" onclick="openProcessModal(${it.rowNum})">
               <div class="card-top">
                 <div class="card-client">${esc(it.client || '-')} · ${esc(it.receiptDate)}</div>
                 ${badgeHtml(it.status)}
@@ -1099,9 +1080,8 @@
       }
     }
 
-    function openProcessModal(sheetName, rowNum) {
-      const list = sheetName === '일정DB' ? db.scheduleList : db.reviewList;
-      const it = list.find(x => x.rowNum === rowNum);
+    function openProcessModal(rowNum) {
+      const it = db.scheduleList.find(x => x.rowNum === rowNum);
       if (!it) return;
 
       const isAdmin = ADMINS.indexOf(db.user.name) !== -1;
@@ -1117,7 +1097,7 @@
 
       document.getElementById('modalSheet').innerHTML = `
         <div class="modal-head">
-          <h3>${sheetName === '일정DB' ? '일정공정' : '검토공정'} 상세/수정</h3>
+          <h3>일정공정 상세/수정</h3>
           <button class="btn-sm" onclick="closeModal()">닫기</button>
         </div>
         <div style="font-size:13px; color:#374151; margin-bottom:12px;">
@@ -1152,12 +1132,12 @@
           <label>특이사항 (전 직원 작성 가능)</label>
           <textarea id="m_remark" rows="3" placeholder="특이사항을 입력하세요">${esc(it.remark)}</textarea>
         </div>
-        <button class="btn-primary" style="width:100%; height:44px;" onclick="saveProcess('${sheetName}', ${rowNum})">저장하기</button>
+        <button class="btn-primary" style="width:100%; height:44px;" onclick="saveProcess(${rowNum})">저장하기</button>
       `;
       openModal();
     }
 
-    function saveProcess(sheetName, rowNum) {
+    function saveProcess(rowNum) {
       const payload = {
         rowNum: rowNum,
         status: document.getElementById('m_status').value,
@@ -1168,7 +1148,7 @@
         remark: document.getElementById('m_remark').value
       };
       showToast('저장 중입니다...');
-      callServer('updateProcess', { token: authToken, sheetName: sheetName, payload: payload })
+      callServer('updateProcess', { token: authToken, payload: payload })
         .then(function() {
           closeModal();
           showToast('저장되었습니다.');
@@ -1189,7 +1169,7 @@
         <div class="fg"><label>작성자 (자동 입력)</label><input type="text" value="${esc(db.user.name)}" disabled></div>
         <div class="fg">
           <label>업무구분</label>
-          <select id="s_cat"><option value="일정">일정</option><option value="검토">검토</option><option value="그외">그외</option></select>
+          <select id="s_cat"><option value="일정">일정</option><option value="그외">그외</option></select>
         </div>
         <div class="fg">
           <label>프로젝트명 (검색 후 선택)</label>
@@ -1202,7 +1182,7 @@
           <select id="s_work">
             <option value="">선택</option><option value="협의">협의</option><option value="허가">허가</option>
             <option value="실시">실시</option><option value="기초">기초</option><option value="견적">견적</option>
-            <option value="검토">검토</option><option value="기타">기타</option>
+            <option value="기타">기타</option>
           </select>
         </div>
         <div class="fg"><label>전달내용</label><textarea id="s_content" rows="3" placeholder="전달내용을 입력하세요"></textarea></div>
@@ -1466,4 +1446,4 @@
     if (authToken) refreshData(false);
   </script>
 </body>
-</html>
+</html> 
