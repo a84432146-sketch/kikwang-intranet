@@ -678,11 +678,30 @@
       }
       return loadPage(0);
     }
-
+   
+// 1,000건 제한 없이 전체(또는 조건에 맞는 전체) 데이터를 페이지네이션으로 조회
+function fetchAllTable(pathBase) {
+  const pageSize = 1000;
+  let all = [];
+  function loadPage(offset) {
+    const sep = pathBase.includes('?') ? '&' : '?';
+    return sbFetch(pathBase + sep + 'limit=' + pageSize + '&offset=' + offset)
+      .then(function(rows) {
+        const list = rows || [];
+        all = all.concat(list);
+        if (list.length === pageSize) {
+          return loadPage(offset + pageSize);
+        }
+        return all;
+      });
+  }
+  return loadPage(0);
+}
+   
     // 2. Supabase 전체 테이블 병렬 초고속 조회
     function refreshData(silent) {
       if (!currentUser) return;
-      const cutoff3M = getKstMonthsAgoStr(3);
+      const cutoff3M = getKstMonthsAgoStr(12);
 
       Promise.all([
         sbFetch('org_members?select=*&status=eq.재직&order=id.asc'),
