@@ -94,6 +94,10 @@
       background: #b91c1c; color: #fff; border: none; border-radius: 6px;
       padding: 7px 12px; font-size: 12px; font-weight: bold; cursor: pointer;
     }
+    .btn-edit {
+      background: #4b5563; color: #fff; border: none; border-radius: 6px;
+      padding: 7px 12px; font-size: 12px; font-weight: bold; cursor: pointer;
+    }
 
     /* 캘린더 전용 스타일 */
     .cal-filter-box {
@@ -429,7 +433,6 @@
       btn.textContent = loading ? '로그인 확인 중...' : '로그인';
     }
 
-    // 1. PIN 인증만 먼저 끝내고 즉시 메인 화면 진입
     function doLogin() {
       const pin = document.getElementById('pinInput').value;
       document.getElementById('loginErr').textContent = '';
@@ -459,7 +462,7 @@
             `${db.user.name} ${db.user.rank} (${db.user.team})`;
 
           render();
-          refreshData(true); // 메인 화면 진입 후 시트 데이터 백그라운드 로드
+          refreshData(true);
         })
         .catch(function(err) {
           setLoginBtnState(false);
@@ -940,16 +943,23 @@
       const it = (db.leaveList || []).find(x => x.rowNum === rowNum);
       if (!it) return;
 
+      const isFinalDone = (it.step4 === '최종보고완료' || it.finalStatus === '승인완료');
+      const isAuthor = (it.requester === db.user.name);
+
       let stepBtn = '';
-      if (it.finalStatus !== '반려' && it.finalStatus !== '승인완료') {
+      if (it.finalStatus !== '반려' && !isFinalDone) {
         if (it.step1 === '대기' && ['유창범', '송창길'].indexOf(db.user.name) !== -1)
-          stepBtn = `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},1,'반려')">반려</button>`;
+          stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},1,'반려')">반려</button>`;
         else if (it.step1 === '승인' && it.step2 === '대기' && db.user.name === '민숙희')
-          stepBtn = `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},2,'반려')">반려</button>`;
+          stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},2,'반려')">반려</button>`;
         else if (it.step2 === '승인' && it.step3 === '대기' && db.user.name === '김명환')
-          stepBtn = `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},3,'반려')">반려</button>`;
+          stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},3,'반려')">반려</button>`;
         else if (it.step3 === '승인' && it.step4 === '대기' && db.user.name === '이종택')
-          stepBtn = `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},4,'반려')">반려</button>`;
+          stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},4,'반려')">반려</button>`;
+      }
+
+      if (isAuthor && !isFinalDone) {
+        stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.rowNum})">수정</button><button class="btn-no" onclick="cancelLeave(${it.rowNum})">신청 취소</button>`;
       }
 
       document.getElementById('modalSheet').innerHTML = `
@@ -1054,6 +1064,9 @@
 
         let html = `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">총 ${filtered.length}건 (접수일자 최신순)</div>`;
         filtered.slice(0, pageLimit).forEach(it => {
+          const isBothApproved = (it.elecApproval === '승인' && it.mechApproval === '승인');
+          const isAuthor = (it.author === db.user.name);
+
           html += `
             <div class="card">
               <div class="card-top">
@@ -1069,6 +1082,7 @@
               <div class="action-row">
                 ${canElec && it.elecApproval !== '승인' ? `<button class="btn-ok" onclick="approveShare(${it.rowNum},'elec','승인')">전기 승인</button><button class="btn-no" onclick="approveShare(${it.rowNum},'elec','반려')">전기 반려</button>` : ''}
                 ${canMech && it.mechApproval !== '승인' ? `<button class="btn-ok" onclick="approveShare(${it.rowNum},'mech','승인')">기계 승인</button><button class="btn-no" onclick="approveShare(${it.rowNum},'mech','반려')">기계 반려</button>` : ''}
+                ${isAuthor && !isBothApproved ? `<button class="btn-edit" onclick="openShareEditModal(${it.rowNum})">수정</button><button class="btn-no" onclick="cancelShare(${it.rowNum})">신청 취소</button>` : ''}
               </div>
             </div>
           `;
@@ -1157,6 +1171,7 @@
         .catch(function(e) { showToast('오류: ' + e.message, true); });
     }
 
+    /* ================= 업무공유 등록 / 수정 / 취소 ================= */
     function openShareCreateModal() {
       const canElec = ELEC_APPROVERS.indexOf(db.user.name) !== -1;
       const canMech = MECH_APPROVERS.indexOf(db.user.name) !== -1;
@@ -1199,6 +1214,45 @@
       openModal();
     }
 
+    function openShareEditModal(rowNum) {
+      const it = (db.shareList || []).find(x => x.rowNum === rowNum);
+      if (!it) return;
+
+      const workOptions = ['', '협의', '허가', '실시', '기초', '견적', '기타'];
+      const workHtml = workOptions.map(w =>
+        `<option value="${w}" ${it.workType === w ? 'selected' : ''}>${w || '선택'}</option>`
+      ).join('');
+
+      document.getElementById('modalSheet').innerHTML = `
+        <div class="modal-head">
+          <h3>업무공유 수정</h3>
+          <button class="btn-sm" onclick="closeModal()">닫기</button>
+        </div>
+        <div class="fg"><label>작성자</label><input type="text" value="${esc(it.author)}" disabled></div>
+        <div class="fg">
+          <label>업무구분</label>
+          <select id="s_cat">
+            <option value="일정" ${it.category==='일정'?'selected':''}>일정</option>
+            <option value="그외" ${it.category==='그외'?'selected':''}>그외</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label>프로젝트명 (검색 후 선택)</label>
+          <input type="text" id="s_proj" value="${esc(it.project)}" placeholder="프로젝트명 일부를 입력하세요" oninput="filterProjects(this.value)">
+          <div id="projSuggest" class="suggest-list"></div>
+        </div>
+        <div class="fg"><label>납품일자</label><input type="date" id="s_deliv" value="${esc(it.deliveryDate)}"></div>
+        <div class="fg">
+          <label>작업구분</label>
+          <select id="s_work">${workHtml}</select>
+        </div>
+        <div class="fg"><label>전달내용</label><textarea id="s_content" rows="3" placeholder="전달내용을 입력하세요">${esc(it.content)}</textarea></div>
+        <div style="font-size:12px; color:#b91c1c; margin-bottom:10px;">※ 내용을 수정하면 전기·기계 결제 상태가 '대기'로 초기화됩니다.</div>
+        <button class="btn-primary" style="width:100%; height:44px;" onclick="submitShareEdit(${rowNum})">수정 저장하기</button>
+      `;
+      openModal();
+    }
+
     function filterProjects(val) {
       const box = document.getElementById('projSuggest');
       const q = (val || '').trim().toLowerCase();
@@ -1235,6 +1289,37 @@
         .catch(function(e) { showToast('오류: ' + e.message, true); });
     }
 
+    function submitShareEdit(rowNum) {
+      const form = {
+        category: document.getElementById('s_cat').value,
+        project: document.getElementById('s_proj').value.trim(),
+        deliveryDate: document.getElementById('s_deliv').value,
+        workType: document.getElementById('s_work').value,
+        content: document.getElementById('s_content').value.trim()
+      };
+      if (!form.content) { showToast('전달내용을 입력해 주세요.', true); return; }
+      showToast('수정 저장 중입니다...');
+      callServer('updateShare', { token: authToken, rowNum: rowNum, form: form })
+        .then(function() {
+          closeModal();
+          showToast('업무공유가 수정되었습니다.');
+          refreshData(true);
+        })
+        .catch(function(e) { showToast('오류: ' + e.message, true); });
+    }
+
+    function cancelShare(rowNum) {
+      showConfirm('등록한 업무공유 신청을 취소하시겠습니까?', function() {
+        showToast('신청 취소 처리 중입니다...');
+        callServer('cancelShare', { token: authToken, rowNum: rowNum })
+          .then(function() {
+            showToast('업무공유 신청이 취소되었습니다.');
+            refreshData(true);
+          })
+          .catch(function(e) { showToast('오류: ' + e.message, true); });
+      });
+    }
+
     function approveShare(rowNum, side, action) {
       const label = side === 'elec' ? '전기' : '기계';
       showConfirm(`${label}결제를 [${action}] 처리하시겠습니까?`, function() {
@@ -1248,6 +1333,7 @@
       });
     }
 
+    /* ================= 휴가·외근·야근 신청 / 수정 / 취소 ================= */
     function renderLeaveTab(root) {
       const lt = filterState.leaveType;
       const filtered = db.leaveList.filter(it => {
@@ -1281,16 +1367,23 @@
       }
 
       filtered.forEach(it => {
+        const isFinalDone = (it.step4 === '최종보고완료' || it.finalStatus === '승인완료');
+        const isAuthor = (it.requester === db.user.name);
+
         let stepBtn = '';
-        if (it.finalStatus !== '반려' && it.finalStatus !== '승인완료') {
+        if (it.finalStatus !== '반려' && !isFinalDone) {
           if (it.step1 === '대기' && ['유창범', '송창길'].indexOf(db.user.name) !== -1)
-            stepBtn = `<button class="btn-ok" onclick="approveLeave(${it.rowNum},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeave(${it.rowNum},1,'반려')">반려</button>`;
+            stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.rowNum},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeave(${it.rowNum},1,'반려')">반려</button>`;
           else if (it.step1 === '승인' && it.step2 === '대기' && db.user.name === '민숙희')
-            stepBtn = `<button class="btn-ok" onclick="approveLeave(${it.rowNum},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeave(${it.rowNum},2,'반려')">반려</button>`;
+            stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.rowNum},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeave(${it.rowNum},2,'반려')">반려</button>`;
           else if (it.step2 === '승인' && it.step3 === '대기' && db.user.name === '김명환')
-            stepBtn = `<button class="btn-ok" onclick="approveLeave(${it.rowNum},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeave(${it.rowNum},3,'반려')">반려</button>`;
+            stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.rowNum},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeave(${it.rowNum},3,'반려')">반려</button>`;
           else if (it.step3 === '승인' && it.step4 === '대기' && db.user.name === '이종택')
-            stepBtn = `<button class="btn-ok" onclick="approveLeave(${it.rowNum},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeave(${it.rowNum},4,'반려')">반려</button>`;
+            stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.rowNum},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeave(${it.rowNum},4,'반려')">반려</button>`;
+        }
+
+        if (isAuthor && !isFinalDone) {
+          stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.rowNum})">수정</button><button class="btn-no" onclick="cancelLeave(${it.rowNum})">신청 취소</button>`;
         }
 
         html += `
@@ -1326,6 +1419,28 @@
       openModal();
     }
 
+    function openLeaveEditModal(rowNum) {
+      const it = (db.leaveList || []).find(x => x.rowNum === rowNum);
+      if (!it) return;
+
+      const leaveTypes = ['연차', '반차', '외근', '출장', '야근', '병가·기타'];
+      const typeHtml = leaveTypes.map(t =>
+        `<option value="${t}" ${it.type === t ? 'selected' : ''}>${t}</option>`
+      ).join('');
+
+      document.getElementById('modalSheet').innerHTML = `
+        <div class="modal-head"><h3>휴가·외근·야근 수정</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
+        <div class="fg"><label>신청자</label><input type="text" value="${esc(it.requester)}" disabled></div>
+        <div class="fg"><label>구분</label><select id="l_type">${typeHtml}</select></div>
+        <div class="fg"><label>시작일</label><input type="date" id="l_start" value="${esc(it.startDate)}"></div>
+        <div class="fg"><label>종료일</label><input type="date" id="l_end" value="${esc(it.endDate)}"></div>
+        <div class="fg"><label>사유</label><textarea id="l_reason" rows="3">${esc(it.reason)}</textarea></div>
+        <div style="font-size:12px; color:#b91c1c; margin-bottom:10px;">※ 내용을 수정하면 1차~최종 결재가 '대기'로 초기화됩니다.</div>
+        <button class="btn-primary" style="width:100%; height:44px;" onclick="submitLeaveEdit(${rowNum})">수정 저장하기</button>
+      `;
+      openModal();
+    }
+
     function submitLeave() {
       const form = {
         type: document.getElementById('l_type').value,
@@ -1342,6 +1457,37 @@
           refreshData(false);
         })
         .catch(function(e) { showToast('오류: ' + e.message, true); });
+    }
+
+    function submitLeaveEdit(rowNum) {
+      const form = {
+        type: document.getElementById('l_type').value,
+        startDate: document.getElementById('l_start').value,
+        endDate: document.getElementById('l_end').value,
+        reason: document.getElementById('l_reason').value.trim()
+      };
+      if (!form.startDate || !form.endDate || !form.reason) { showToast('시작일, 종료일, 사유를 모두 입력해 주세요.', true); return; }
+      showToast('수정 저장 중입니다...');
+      callServer('updateLeave', { token: authToken, rowNum: rowNum, form: form })
+        .then(function() {
+          closeModal();
+          showToast('결재 신청이 수정되었습니다.');
+          refreshData(false);
+        })
+        .catch(function(e) { showToast('오류: ' + e.message, true); });
+    }
+
+    function cancelLeave(rowNum) {
+      showConfirm('신청한 휴가·외근·야근 결재를 취소하시겠습니까?', function() {
+        closeModal();
+        showToast('결재 취소 처리 중입니다...');
+        callServer('cancelLeave', { token: authToken, rowNum: rowNum })
+          .then(function() {
+            showToast('결재 신청이 취소되었습니다.');
+            refreshData(false);
+          })
+          .catch(function(e) { showToast('오류: ' + e.message, true); });
+      });
     }
 
     function approveLeave(rowNum, step, action) {
@@ -1446,4 +1592,4 @@
     if (authToken) refreshData(false);
   </script>
 </body>
-</html> 
+</html>
