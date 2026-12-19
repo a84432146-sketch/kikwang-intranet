@@ -378,7 +378,7 @@
 
   <div id="toastBox" class="toast"></div>
 
-  <script>
+ <script>
     // ★ 아래 두 칸에 Supabase Project URL과 공개용(anon / Publishable) 키를 입력하세요.
     const SUPABASE_URL = 'https://yuvoldqfdhaywhvcyyvi.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_2FIDxSD-76H2JUzyfhxcyA_aZGhxG-5';
@@ -389,7 +389,6 @@
       }
     })();
 
-    // Supabase REST API 초고속 직접 통신 헬퍼
     function sbFetch(path, options) {
       const baseUrl = String(SUPABASE_URL || '').trim().replace(/\/+$/, '');
       const anonKey = String(SUPABASE_ANON_KEY || '').trim();
@@ -499,7 +498,7 @@
     let filterState = {
       scheduleStatus: '전체', scheduleQuery: '',
       shareFilter: '미승인', shareQuery: '',
-      leaveType: '전체'
+      leaveType: '전체', leaveStatus: '진행중'
     };
 
     let calState = {
@@ -518,6 +517,7 @@
     const ELEC_APPROVERS = ['김명환', '유창범', '유민환'];
     const MECH_APPROVERS = ['송창길', '최원석', '김명환'];
     const NOTICE_ADMINS = ['민숙희', '이종택', '김명환', '이준서'];
+    const LEAVE_MANAGERS = ['민숙희', '김명환', '이종택', '유창범', '송창길', '이준서'];
 
     function getShareWorkTypes(cat) {
       if (cat === '일정') {
@@ -565,7 +565,7 @@
       btn.textContent = loading ? '로그인 확인 중...' : '로그인';
     }
 
-    // 1. Supabase PIN 로그인 (0.1초대 응답)
+    // 1. Supabase PIN 로그인 (6자리·4자리 앞자리 0 포함 원본 문자열 비교)
     function doLogin() {
       const entered = String(document.getElementById('pinInput').value || '').trim();
       document.getElementById('loginErr').textContent = '';
@@ -605,7 +605,7 @@
           document.getElementById('loginErr').textContent = err.message;
         });
     }
-    
+
     function initShellWithOrg(orgRows) {
       const elecTeam = [];
       const mechTeam = [];
@@ -661,6 +661,24 @@
       if (errMsg) document.getElementById('loginErr').textContent = errMsg;
     }
 
+    // 1,000건 제한 없이 전체 프로젝트 목록을 페이지네이션으로 조회
+    function fetchAllProjects() {
+      const pageSize = 1000;
+      let all = [];
+      function loadPage(offset) {
+        return sbFetch('projects?select=project_name,client,structure&order=id.desc&limit=' + pageSize + '&offset=' + offset)
+          .then(function(rows) {
+            const list = rows || [];
+            all = all.concat(list);
+            if (list.length === pageSize) {
+              return loadPage(offset + pageSize);
+            }
+            return all;
+          });
+      }
+      return loadPage(0);
+    }
+
     // 2. Supabase 전체 테이블 병렬 초고속 조회
     function refreshData(silent) {
       if (!currentUser) return;
@@ -670,9 +688,9 @@
         sbFetch('org_members?select=*&status=eq.재직&order=id.asc'),
         sbFetch('schedules?select=*&or=(receipt_date.gte.' + cutoff3M + ',status.eq.진행)&order=receipt_date.desc,id.desc&limit=400'),
         sbFetch('work_shares?select=*&order=receipt_date.desc,id.desc&limit=300'),
-        sbFetch('leave_requests?select=*&order=id.desc&limit=200'),
+        sbFetch('leave_requests?select=*&order=id.desc&limit=300'),
         sbFetch('notices?select=*&order=pinned.desc,id.desc&limit=100'),
-        sbFetch('projects?select=project_name,client,structure&order=id.desc&limit=2500')
+        fetchAllProjects()
       ])
         .then(function([orgRows, schRows, shareRows, leaveRows, noticeRows, projRows]) {
           if (!currentUser) return;
@@ -1199,7 +1217,7 @@
 
       if (calState.showLeave && db.leaveList) {
         db.leaveList.forEach(it => {
-          if (it.finalStatus === '반려') return;
+          if (isLeaveRejected(it)) return;
           const st = it.startDate || it.endDate;
           const ed = it.endDate || it.startDate;
           if (!st) return;
@@ -1370,16 +1388,21 @@
       return it.step4 === '최종보고완료' || it.finalStatus === '승인완료' || (it.type === '야근' && it.step3 === '승인');
     }
 
+    function isLeaveRejected(it) {
+      return it.finalStatus === '반려' || [it.step1, it.step2, it.step3, it.step4].includes('반려');
+    }
+
     function openLeaveDetailModal(id) {
       const it = (db.leaveList || []).find(x => x.id === id);
       if (!it) return;
 
       const isFinalDone = isLeaveCompleted(it);
       const isAuthor = (it.requester === db.user.name);
+      const isManager = LEAVE_MANAGERS.includes(db.user.name);
       const isNight = (it.type === '야근');
 
       let stepBtn = '';
-      if (it.finalStatus !== '반려' && !isFinalDone) {
+      if (!isLeaveRejected(it) && !isFinalDone) {
         if (it.step1 === '대기' && ['유창범', '송창길'].indexOf(db.user.name) !== -1)
           stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},1,'반려')">반려</button>`;
         else if (it.step1 === '승인' && it.step2 === '대기' && db.user.name === '민숙희')
@@ -1391,7 +1414,10 @@
       }
 
       if (isAuthor && !isFinalDone) {
-        stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.id})">수정</button><button class="btn-no" onclick="cancelLeave(${it.id})">신청 취소</button>`;
+        stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.id})">수정</button>`;
+      }
+      if (isAuthor || isManager) {
+        stepBtn += `<button class="btn-no" onclick="cancelLeave(${it.id})">${isFinalDone ? '승인 철회(삭제)' : '신청 취소'}</button>`;
       }
 
       const finalBadge = isNight
@@ -1841,7 +1867,6 @@
 
         sbFetch('work_shares?id=eq.' + id, { method: 'PATCH', body: patch })
           .then(function() {
-            // 전기·기계 모두 승인 시 '일정' 항목은 일정DB(schedules)로 자동 등록
             if (bothOk && it.category === '일정') {
               const meta = findProjectMeta(it.project);
               return sbFetch('schedules', {
@@ -1867,16 +1892,27 @@
       });
     }
 
-    /* ================= 휴가·외근·야근 신청 / 수정 / 취소 / 결재 ================= */
+    /* ================= 휴가·외근·야근 신청 / 수정 / 철회(삭제) / 결재 ================= */
     function renderLeaveTab(root) {
       const lt = filterState.leaveType;
+      const ls = filterState.leaveStatus;
       const filtered = db.leaveList.filter(it => {
-        if (isLeaveCompleted(it)) return false;
+        const done = isLeaveCompleted(it);
+        const rej = isLeaveRejected(it);
+        if (ls === '진행중' && (done || rej)) return false;
+        if (ls === '승인완료' && !done) return false;
+        if (ls === '반려' && !rej) return false;
         return lt === '전체' || it.type === lt;
       });
 
       let html = `
         <div class="toolbar">
+          <select onchange="filterState.leaveStatus=this.value; render();">
+            <option value="진행중" ${ls==='진행중'?'selected':''}>상태: 진행중</option>
+            <option value="승인완료" ${ls==='승인완료'?'selected':''}>승인완료</option>
+            <option value="반려" ${ls==='반려'?'selected':''}>반려</option>
+            <option value="전체" ${ls==='전체'?'selected':''}>전체</option>
+          </select>
           <select onchange="filterState.leaveType=this.value; render();">
             <option value="전체" ${lt==='전체'?'selected':''}>구분: 전체</option>
             <option value="연차" ${lt==='연차'?'selected':''}>연차</option>
@@ -1897,16 +1933,17 @@
       }
 
       if (filtered.length === 0) {
-        html += `<div class="card" style="text-align:center; color:#6b7280;">진행 중인 결재 내역이 없습니다.</div>`;
+        html += `<div class="card" style="text-align:center; color:#6b7280;">해당 상태의 결재 내역이 없습니다.</div>`;
       }
 
       filtered.forEach(it => {
         const isFinalDone = isLeaveCompleted(it);
         const isAuthor = (it.requester === db.user.name);
+        const isManager = LEAVE_MANAGERS.includes(db.user.name);
         const isNight = (it.type === '야근');
 
         let stepBtn = '';
-        if (it.finalStatus !== '반려' && !isFinalDone) {
+        if (!isLeaveRejected(it) && !isFinalDone) {
           if (it.step1 === '대기' && ['유창범', '송창길'].indexOf(db.user.name) !== -1)
             stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeave(${it.id},1,'반려')">반려</button>`;
           else if (it.step1 === '승인' && it.step2 === '대기' && db.user.name === '민숙희')
@@ -1918,7 +1955,10 @@
         }
 
         if (isAuthor && !isFinalDone) {
-          stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.id})">수정</button><button class="btn-no" onclick="cancelLeave(${it.id})">신청 취소</button>`;
+          stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.id})">수정</button>`;
+        }
+        if (isAuthor || isManager) {
+          stepBtn += `<button class="btn-no" onclick="cancelLeave(${it.id})">${isFinalDone ? '승인 철회(삭제)' : '신청 취소'}</button>`;
         }
 
         const finalBadge = isNight
@@ -2043,11 +2083,14 @@
     }
 
     function cancelLeave(id) {
-      showConfirm('신청한 휴가·외근·야근 결재를 취소하시겠습니까?', function() {
+      const it = (db.leaveList || []).find(x => x.id === id);
+      const isDone = it && isLeaveCompleted(it);
+      const msg = isDone ? '승인 완료된 휴가·외근 결재를 철회(삭제)하시겠습니까?' : '신청한 휴가·외근·야근 결재를 취소하시겠습니까?';
+      showConfirm(msg, function() {
         closeModal();
         sbFetch('leave_requests?id=eq.' + id, { method: 'DELETE' })
           .then(function() {
-            showToast('결재 신청이 취소되었습니다.');
+            showToast(isDone ? '승인이 철회(삭제)되었습니다.' : '결재 신청이 취소되었습니다.');
             refreshData(false);
           })
           .catch(function(e) { showToast('오류: ' + e.message, true); });
@@ -2070,7 +2113,6 @@
         if (action === '반려') {
           patch.final_status = '반려';
         } else if (it.type === '야근') {
-          // 야근은 대표이사 결재 없이 전무 승인 시 즉시 승인완료
           patch.final_status = '승인완료';
         } else {
           patch.final_status = '결재진행중';
@@ -2192,7 +2234,6 @@
       if (e.key === 'Enter') doLogin();
     });
 
-    // 이전에 로그인한 사용자 정보가 있으면 즉시 데이터 로드
     if (currentUser) {
       refreshData(false);
     }
