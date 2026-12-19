@@ -417,6 +417,26 @@
     const MECH_APPROVERS = ['송창길', '최원석', '김명환'];
     const NOTICE_ADMINS = ['민숙희', '이종택', '김명환', '이준서'];
 
+    function getShareWorkTypes(cat) {
+      if (cat === '일정') {
+        return ['허가', '실시', '변경', '보완', '현장', '내역', '사업승인', '기본설계', '중간설계', '그외업무', '준공', '단락'];
+      }
+      if (cat === '검토') {
+        return ['검토', '심의', '현상', '보완'];
+      }
+      return ['그외업무'];
+    }
+
+    function updateShareWorkSelect(catId, workId, selectedVal) {
+      const catEl = document.getElementById(catId);
+      const workSel = document.getElementById(workId);
+      if (!catEl || !workSel) return;
+      const list = getShareWorkTypes(catEl.value);
+      const target = selectedVal !== undefined ? selectedVal : workSel.value;
+      workSel.innerHTML = list.map(w => `<option value="${w}">${w}</option>`).join('');
+      workSel.value = list.includes(target) ? target : list[0];
+    }
+
     function isSamePerson(mgrVal, fullName) {
       const m = String(mgrVal || '').trim();
       const f = String(fullName || '').trim();
@@ -548,6 +568,7 @@
     }
 
     function badgeHtml(text) {
+
       if (text === '완료' || text === '승인' || text === '승인완료' || text === '최종보고완료')
         return `<span class="badge b-green">${text}</span>`;
       if (text === '진행' || text === '결재진행중')
@@ -1055,6 +1076,7 @@
         const canMech = MECH_APPROVERS.indexOf(db.user.name) !== -1;
 
         const filtered = db.shareList.filter(it => {
+          if (it.elecApproval === '반려' || it.mechApproval === '반려') return false;
           if (f === '미승인' && (it.elecApproval === '승인' && it.mechApproval === '승인')) return false;
           if (f === '전기승인' && it.elecApproval !== '승인') return false;
           if (f === '기계승인' && it.mechApproval !== '승인') return false;
@@ -1184,7 +1206,11 @@
         <div class="fg"><label>작성자 (자동 입력)</label><input type="text" value="${esc(db.user.name)}" disabled></div>
         <div class="fg">
           <label>업무구분</label>
-          <select id="s_cat"><option value="일정">일정</option><option value="그외">그외</option></select>
+          <select id="s_cat" onchange="updateShareWorkSelect('s_cat','s_work')">
+            <option value="일정">일정</option>
+            <option value="검토">검토</option>
+            <option value="그외">그외</option>
+          </select>
         </div>
         <div class="fg">
           <label>프로젝트명 (검색 후 선택)</label>
@@ -1194,11 +1220,7 @@
         <div class="fg"><label>납품일자</label><input type="date" id="s_deliv"></div>
         <div class="fg">
           <label>작업구분</label>
-          <select id="s_work">
-            <option value="">선택</option><option value="협의">협의</option><option value="허가">허가</option>
-            <option value="실시">실시</option><option value="기초">기초</option><option value="견적">견적</option>
-            <option value="기타">기타</option>
-          </select>
+          <select id="s_work"></select>
         </div>
         <div class="fg"><label>전달내용</label><textarea id="s_content" rows="3" placeholder="전달내용을 입력하세요"></textarea></div>
         <div class="fg" style="display:flex; gap:8px;">
@@ -1212,16 +1234,12 @@
         <button class="btn-primary" style="width:100%; height:44px;" onclick="submitShare()">등록하기</button>
       `;
       openModal();
+      updateShareWorkSelect('s_cat', 's_work');
     }
 
     function openShareEditModal(rowNum) {
       const it = (db.shareList || []).find(x => x.rowNum === rowNum);
       if (!it) return;
-
-      const workOptions = ['', '협의', '허가', '실시', '기초', '견적', '기타'];
-      const workHtml = workOptions.map(w =>
-        `<option value="${w}" ${it.workType === w ? 'selected' : ''}>${w || '선택'}</option>`
-      ).join('');
 
       document.getElementById('modalSheet').innerHTML = `
         <div class="modal-head">
@@ -1231,8 +1249,9 @@
         <div class="fg"><label>작성자</label><input type="text" value="${esc(it.author)}" disabled></div>
         <div class="fg">
           <label>업무구분</label>
-          <select id="s_cat">
+          <select id="s_cat" onchange="updateShareWorkSelect('s_cat','s_work')">
             <option value="일정" ${it.category==='일정'?'selected':''}>일정</option>
+            <option value="검토" ${it.category==='검토'?'selected':''}>검토</option>
             <option value="그외" ${it.category==='그외'?'selected':''}>그외</option>
           </select>
         </div>
@@ -1244,13 +1263,14 @@
         <div class="fg"><label>납품일자</label><input type="date" id="s_deliv" value="${esc(it.deliveryDate)}"></div>
         <div class="fg">
           <label>작업구분</label>
-          <select id="s_work">${workHtml}</select>
+          <select id="s_work"></select>
         </div>
         <div class="fg"><label>전달내용</label><textarea id="s_content" rows="3" placeholder="전달내용을 입력하세요">${esc(it.content)}</textarea></div>
         <div style="font-size:12px; color:#b91c1c; margin-bottom:10px;">※ 내용을 수정하면 전기·기계 결제 상태가 '대기'로 초기화됩니다.</div>
         <button class="btn-primary" style="width:100%; height:44px;" onclick="submitShareEdit(${rowNum})">수정 저장하기</button>
       `;
       openModal();
+      updateShareWorkSelect('s_cat', 's_work', it.workType);
     }
 
     function filterProjects(val) {
