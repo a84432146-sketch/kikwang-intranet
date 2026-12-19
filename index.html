@@ -703,14 +703,17 @@ function fetchAllTable(pathBase) {
       if (!currentUser) return;
       const cutoff3M = getKstMonthsAgoStr(12);
 
-      Promise.all([
-        sbFetch('org_members?select=*&status=eq.재직&order=id.asc'),
-        sbFetch('schedules?select=*&or=(receipt_date.gte.' + cutoff3M + ',status.eq.진행)&order=receipt_date.desc,id.desc&limit=400'),
-        sbFetch('work_shares?select=*&order=receipt_date.desc,id.desc&limit=300'),
-        sbFetch('leave_requests?select=*&order=id.desc&limit=300'),
-        sbFetch('notices?select=*&order=pinned.desc,id.desc&limit=100'),
-        fetchAllProjects()
-      ])
+        Promise.all([
+    sbFetch('org_members?select=*&status=eq.재직&order=id.asc'),
+    // 일정DB: 최근 1년 이내 접수되었거나 '진행' 상태인 전체 건 조회
+    fetchAllTable('schedules?select=*&or=(receipt_date.gte.' + cutoff1Y + ',status.eq.진행)&order=receipt_date.desc,id.desc'),
+    // 업무공유: 최근 1년 이내 접수되었거나 '대기' 상태인 전체 건 조회
+    fetchAllTable('work_shares?select=*&or=(receipt_date.gte.' + cutoff1Y + ',progress.eq.대기)&order=receipt_date.desc,id.desc'),
+    // 휴가결재: 최근 1년 이내 신청되었거나 '결재대기'/'결재진행중'인 전체 건 조회
+    fetchAllTable('leave_requests?select=*&or=(request_date.gte.' + cutoff1Y + ',final_status.eq.결재대기,final_status.eq.결재진행중)&order=id.desc'),
+    sbFetch('notices?select=*&order=pinned.desc,id.desc&limit=100'),
+    fetchAllProjects()
+  ])
         .then(function([orgRows, schRows, shareRows, leaveRows, noticeRows, projRows]) {
           if (!currentUser) return;
 
