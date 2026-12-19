@@ -577,11 +577,9 @@
       setLoginBtnState(true);
       sbFetch('org_members?select=*&status=eq.재직&order=id.asc')
         .then(function(rows) {
-          const normEntered = /^\d+$/.test(entered) ? ('0000' + entered).slice(-4) : entered;
           const found = (rows || []).find(function(r) {
             const p = String(r.pin || '').trim();
-            const normP = /^\d+$/.test(p) ? ('0000' + p).slice(-4) : p;
-            return p === entered || normP === normEntered;
+            return p !== '' && p === entered;
           });
 
           if (!found) {
@@ -607,7 +605,7 @@
           document.getElementById('loginErr').textContent = err.message;
         });
     }
-
+    
     function initShellWithOrg(orgRows) {
       const elecTeam = [];
       const mechTeam = [];
