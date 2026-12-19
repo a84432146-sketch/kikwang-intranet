@@ -379,7 +379,9 @@
   <div id="toastBox" class="toast"></div>
 
   <script>
-    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyAuZOQ27Km_0BNOsFrFY3XPypF3HCa-Z2s0FPmGOA4NcIrrK_VoG6K4v8fB9jXdGk/exec';
+    // ★ 아래 두 칸에 Supabase Project URL과 공개용(anon / Publishable) 키를 입력하세요.
+    const SUPABASE_URL = '여기에_SUPABASE_PROJECT_URL_입력';
+    const SUPABASE_ANON_KEY = '여기에_SUPABASE_ANON_KEY_입력';
 
     (function initPwa() {
       if ('serviceWorker' in navigator) {
@@ -387,31 +389,39 @@
       }
     })();
 
-    function callServer(action, params) {
-      return new Promise(function(resolve, reject) {
-        const controller = new AbortController();
-        const timer = setTimeout(function() { controller.abort(); }, 60000);
+    // Supabase REST API 초고속 직접 통신 헬퍼
+    function sbFetch(path, options) {
+      const baseUrl = String(SUPABASE_URL || '').trim().replace(/\/+$/, '');
+      const anonKey = String(SUPABASE_ANON_KEY || '').trim();
+      if (!baseUrl || baseUrl.indexOf('.supabase.co') === -1 || !anonKey) {
+        return Promise.reject(new Error('SUPABASE_URL 또는 SUPABASE_ANON_KEY 설정을 확인해 주세요.'));
+      }
 
-        fetch(WEB_APP_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(Object.assign({ action: action }, params || {})),
-          signal: controller.signal
-        })
-          .then(function(res) { return res.json(); })
-          .then(function(json) {
-            clearTimeout(timer);
-            if (json && json.ok) resolve(json.data);
-            else reject(new Error((json && json.error) || '서버 처리 중 오류가 발생했습니다.'));
-          })
-          .catch(function(err) {
-            clearTimeout(timer);
-            if (err && err.name === 'AbortError') {
-              reject(new Error('서버 응답 시간이 초과되었습니다. 다시 시도해 주세요.'));
-            } else {
-              reject(new Error('서버 연결 실패: ' + (err && err.message ? err.message : err)));
-            }
-          });
+      const opts = options || {};
+      const headers = Object.assign({
+        'apikey': anonKey,
+        'Authorization': 'Bearer ' + anonKey,
+        'Content-Type': 'application/json'
+      }, opts.headers || {});
+
+      return fetch(baseUrl + '/rest/v1/' + path, {
+        method: opts.method || 'GET',
+        headers: headers,
+        body: opts.body ? JSON.stringify(opts.body) : undefined
+      }).then(async function(res) {
+        if (!res.ok) {
+          let errText = '';
+          try {
+            const errJson = await res.json();
+            errText = errJson.message || errJson.hint || JSON.stringify(errJson);
+          } catch (e) {
+            errText = await res.text();
+          }
+          throw new Error(errText || ('HTTP ' + res.status));
+        }
+        if (res.status === 204) return null;
+        const text = await res.text();
+        return text ? JSON.parse(text) : null;
       });
     }
 
@@ -429,10 +439,14 @@
       try { sessionStorage.removeItem(key); } catch (e) {}
     }
 
-    let authToken = safeStorageGet('kg_mobile_token');
+    let savedUserJson = safeStorageGet('kg_sb_user');
+    let currentUser = null;
+    if (savedUserJson) {
+      try { currentUser = JSON.parse(savedUserJson); } catch (e) {}
+    }
+
     let db = null;
-    let scheduleLoaded = false;
-    let secondaryLoaded = false;
+    let dataLoaded = false;
     let currentTab = 'schedule';
     let pageLimit = 100;
     let selectedOrgIdx = null;
@@ -469,10 +483,10 @@
       return `${y}-${m}-${d}`;
     }
 
-    function getKstOneMonthAgoStr() {
+    function getKstMonthsAgoStr(months) {
       const now = new Date();
       const kst = new Date(now.getTime() + (9 * 60 + now.getTimezoneOffset()) * 60000);
-      kst.setMonth(kst.getMonth() - 1);
+      kst.setMonth(kst.getMonth() - months);
       const y = kst.getFullYear();
       const m = String(kst.getMonth() + 1).padStart(2, '0');
       const d = String(kst.getDate()).padStart(2, '0');
@@ -525,11 +539,10 @@
       workSel.value = list.includes(target) ? target : list[0];
     }
 
-    // 작성자 이름 -> "팀 이름 직급" 변환
     function getAuthorDisplayTitle(authorName, fallbackTeam) {
       const clean = String(authorName || '').trim();
       if (!clean) return '-';
-      const member = (db.orgList || []).find(o => o.name === clean);
+      const member = (db && db.orgList ? db.orgList : []).find(o => o.name === clean);
       if (member) {
         return `${member.team ? member.team + ' ' : ''}${member.name}${member.rank ? ' ' + member.rank : ''}`.trim();
       }
@@ -552,36 +565,42 @@
       btn.textContent = loading ? '로그인 확인 중...' : '로그인';
     }
 
+    // 1. Supabase PIN 로그인 (0.1초대 응답)
     function doLogin() {
-      const pin = document.getElementById('pinInput').value;
+      const entered = String(document.getElementById('pinInput').value || '').trim();
       document.getElementById('loginErr').textContent = '';
+      if (!entered) {
+        document.getElementById('loginErr').textContent = '결제 PIN 번호를 입력해 주세요.';
+        return;
+      }
+
       setLoginBtnState(true);
+      sbFetch('org_members?select=*&status=eq.재직&order=id.asc')
+        .then(function(rows) {
+          const normEntered = /^\d+$/.test(entered) ? ('0000' + entered).slice(-4) : entered;
+          const found = (rows || []).find(function(r) {
+            const p = String(r.pin || '').trim();
+            const normP = /^\d+$/.test(p) ? ('0000' + p).slice(-4) : p;
+            return p === entered || normP === normEntered;
+          });
 
-      callServer('login', { pin: pin })
-        .then(function(res) {
-          setLoginBtnState(false);
-          authToken = res.token;
-          safeStorageSet('kg_mobile_token', authToken);
+          if (!found) {
+            setLoginBtnState(false);
+            document.getElementById('loginErr').textContent = '일치하는 재직자 결제 PIN 번호가 없습니다.';
+            return;
+          }
 
-          db = {
-            user: res.user,
-            elecTeam: res.elecTeam || [],
-            mechTeam: res.mechTeam || [],
-            orgList: res.orgList || [],
-            scheduleList: [],
-            projectNames: [],
-            shareList: [],
-            leaveList: [],
-            noticeList: []
+          currentUser = {
+            name: String(found.name || '').trim(),
+            rank: String(found.rank || '').trim(),
+            team: String(found.team || '').trim(),
+            dept: String(found.dept || '').trim()
           };
+          safeStorageSet('kg_sb_user', JSON.stringify(currentUser));
+          setLoginBtnState(false);
 
-          document.getElementById('loginView').style.display = 'none';
-          document.getElementById('appView').style.display = 'block';
-          document.getElementById('userInfo').textContent =
-            `${db.user.name} ${db.user.rank} (${db.user.team})`;
-
-          render();
-          refreshData(true);
+          initShellWithOrg(rows);
+          refreshData(false);
         })
         .catch(function(err) {
           setLoginBtnState(false);
@@ -589,12 +608,54 @@
         });
     }
 
+    function initShellWithOrg(orgRows) {
+      const elecTeam = [];
+      const mechTeam = [];
+      const orgList = (orgRows || []).map(function(r) {
+        const name = String(r.name || '').trim();
+        const team = String(r.team || '').trim();
+        if (team === '전기팀' && name) elecTeam.push(name);
+        if (team === '기계팀' && name) mechTeam.push(name);
+        return {
+          dept: r.dept || '',
+          team: team,
+          name: name,
+          rank: r.rank || '',
+          approver1: r.approver1 || '',
+          phone: r.phone || '',
+          directPhone: r.direct_phone || '',
+          joinDate: r.join_date || '',
+          totalLeave: r.total_leave || '',
+          remainLeave: r.remain_leave || ''
+        };
+      });
+
+      db = Object.assign({
+        scheduleList: [],
+        projectsList: [],
+        projectNames: [],
+        shareList: [],
+        leaveList: [],
+        noticeList: []
+      }, db || {}, {
+        user: currentUser,
+        elecTeam: elecTeam,
+        mechTeam: mechTeam,
+        orgList: orgList
+      });
+
+      document.getElementById('loginView').style.display = 'none';
+      document.getElementById('appView').style.display = 'block';
+      document.getElementById('userInfo').textContent =
+        `${currentUser.name} ${currentUser.rank} (${currentUser.team})`;
+      render();
+    }
+
     function doLogout(errMsg) {
-      authToken = '';
+      currentUser = null;
       db = null;
-      scheduleLoaded = false;
-      secondaryLoaded = false;
-      safeStorageRemove('kg_mobile_token');
+      dataLoaded = false;
+      safeStorageRemove('kg_sb_user');
       setLoginBtnState(false);
       document.getElementById('appView').style.display = 'none';
       document.getElementById('loginView').style.display = 'flex';
@@ -602,25 +663,131 @@
       if (errMsg) document.getElementById('loginErr').textContent = errMsg;
     }
 
+    // 2. Supabase 전체 테이블 병렬 초고속 조회
     function refreshData(silent) {
-      if (!authToken) return;
-      if (!db) setLoginBtnState(true);
+      if (!currentUser) return;
+      const cutoff3M = getKstMonthsAgoStr(3);
 
-      callServer('initData', { token: authToken })
-        .then(function(initRes) {
-          setLoginBtnState(false);
-          db = Object.assign({
-            projectNames: [],
-            shareList: [],
-            leaveList: [],
-            noticeList: []
-          }, db || {}, initRes);
-          scheduleLoaded = true;
+      Promise.all([
+        sbFetch('org_members?select=*&status=eq.재직&order=id.asc'),
+        sbFetch('schedules?select=*&or=(receipt_date.gte.' + cutoff3M + ',status.eq.진행)&order=receipt_date.desc,id.desc&limit=400'),
+        sbFetch('work_shares?select=*&order=receipt_date.desc,id.desc&limit=300'),
+        sbFetch('leave_requests?select=*&order=id.desc&limit=200'),
+        sbFetch('notices?select=*&order=pinned.desc,id.desc&limit=100'),
+        sbFetch('projects?select=project_name,client,structure&order=id.desc&limit=2500')
+      ])
+        .then(function([orgRows, schRows, shareRows, leaveRows, noticeRows, projRows]) {
+          if (!currentUser) return;
 
-          document.getElementById('loginView').style.display = 'none';
-          document.getElementById('appView').style.display = 'block';
-          document.getElementById('userInfo').textContent =
-            `${db.user.name} ${db.user.rank} (${db.user.team})`;
+          if (!db) {
+            initShellWithOrg(orgRows);
+          } else {
+            const elecTeam = [];
+            const mechTeam = [];
+            db.orgList = (orgRows || []).map(function(r) {
+              const name = String(r.name || '').trim();
+              const team = String(r.team || '').trim();
+              if (team === '전기팀' && name) elecTeam.push(name);
+              if (team === '기계팀' && name) mechTeam.push(name);
+              return {
+                dept: r.dept || '',
+                team: team,
+                name: name,
+                rank: r.rank || '',
+                approver1: r.approver1 || '',
+                phone: r.phone || '',
+                directPhone: r.direct_phone || '',
+                joinDate: r.join_date || '',
+                totalLeave: r.total_leave || '',
+                remainLeave: r.remain_leave || ''
+              };
+            });
+            db.elecTeam = elecTeam;
+            db.mechTeam = mechTeam;
+          }
+
+          db.scheduleList = (schRows || []).map(function(r) {
+            return {
+              id: r.id,
+              receiptDate: r.receipt_date || '',
+              client: r.client || '',
+              project: r.project_name || '',
+              workDesc: r.work_desc || '',
+              deliveryDate: r.delivery_date || '',
+              orderType: r.order_type || '',
+              workType: r.work_type || '',
+              status: r.status || '진행',
+              elecManager: r.elec_manager || '',
+              elecDone: !!r.elec_done,
+              mechManager: r.mech_manager || '',
+              mechDone: !!r.mech_done,
+              remark: r.remark || ''
+            };
+          });
+
+          db.shareList = (shareRows || []).map(function(r) {
+            return {
+              id: r.id,
+              receiptDate: r.receipt_date || '',
+              category: r.category || '',
+              dept: r.dept || '',
+              team: r.team || '',
+              author: r.author || '',
+              client: r.client || '',
+              project: r.project_name || '',
+              content: r.content || '',
+              deliveryDate: r.delivery_date || '',
+              workType: r.work_type || '',
+              elecApproval: r.elec_approval || '대기',
+              mechApproval: r.mech_approval || '대기',
+              progress: r.progress || '대기'
+            };
+          });
+
+          db.leaveList = (leaveRows || []).map(function(r) {
+            return {
+              id: r.id,
+              requestDate: r.request_date || '',
+              requester: r.requester || '',
+              team: r.team || '',
+              dept: r.dept || '',
+              type: r.type || '',
+              startDate: r.start_date || '',
+              endDate: r.end_date || '',
+              reason: r.reason || '',
+              step1: r.step1 || '대기',
+              step2: r.step2 || '대기',
+              step3: r.step3 || '대기',
+              step4: r.step4 || '대기',
+              finalStatus: r.final_status || '결재대기'
+            };
+          });
+
+          db.noticeList = (noticeRows || []).map(function(r) {
+            return {
+              id: r.id,
+              no: r.notice_no || '',
+              type: r.type || '',
+              title: r.title || '',
+              author: r.author || '',
+              date: r.notice_date || '',
+              pinned: !!r.pinned,
+              content: r.content || ''
+            };
+          });
+
+          db.projectsList = projRows || [];
+          const pMap = {};
+          const pNames = [];
+          db.projectsList.forEach(function(p) {
+            const name = String(p.project_name || '').trim();
+            if (name && !pMap[name]) {
+              pMap[name] = true;
+              pNames.push(name);
+            }
+          });
+          db.projectNames = pNames;
+          dataLoaded = true;
 
           if (silent && currentTab === 'calendar' && document.getElementById('calDynamicArea')) {
             renderCalendarBody();
@@ -631,33 +798,10 @@
           } else {
             render();
           }
-
-          callServer('secData', { token: authToken })
-            .then(function(secRes) {
-              if (!db || !secRes) return;
-              db.projectNames = secRes.projectNames || [];
-              db.shareList = secRes.shareList || [];
-              db.leaveList = secRes.leaveList || [];
-              db.noticeList = secRes.noticeList || [];
-              secondaryLoaded = true;
-
-              if (currentTab === 'calendar' && document.getElementById('calDynamicArea')) {
-                renderCalendarBody();
-              } else if (currentTab === 'chat') {
-                if (document.getElementById('chatMessages')) renderChatMessagesOnly();
-                else render();
-              } else if (currentTab === 'share') {
-                if (document.getElementById('listContainer')) renderListOnly();
-                else render();
-              } else if (currentTab === 'leave' || currentTab === 'notice') {
-                render();
-              }
-            })
-            .catch(function() {});
         })
         .catch(function(err) {
           if (!db) doLogout(err.message);
-          else showToast('동기화 지연: ' + err.message, true);
+          else showToast('데이터 동기화 오류: ' + err.message, true);
         });
     }
 
@@ -668,8 +812,6 @@
       document.getElementById('nav-' + tab).classList.add('active');
       render();
       window.scrollTo(0, 0);
-      // 탭 이동 시 매번 서버를 부르지 않고 이미 불러온 데이터를 즉시 표시
-      // 최신 데이터가 필요할 때만 상단 [새로고침] 버튼 또는 등록/승인 후 자동 갱신
     }
 
     function badgeHtml(text) {
@@ -799,19 +941,18 @@
       const box = document.getElementById('chatMessages');
       if (!box || !db) return;
 
-      if (!secondaryLoaded && db.shareList.length === 0) {
+      if (!dataLoaded && db.shareList.length === 0) {
         box.innerHTML = `<div style="text-align:center; color:#334155; font-size:13px; padding:30px 0;">톡방 대화를 불러오는 중입니다...</div>`;
         return;
       }
 
-      const cutoff = getKstOneMonthAgoStr();
-      // 업무구분이 '그외'이고 최근 1개월 이내인 데이터 필터링 후 과거->최신순(오름차순) 정렬
+      const cutoff = getKstMonthsAgoStr(1);
       const msgs = (db.shareList || [])
         .filter(it => it.category === '그외' && (!it.receiptDate || it.receiptDate >= cutoff))
         .slice()
         .sort((a, b) => {
           if (a.receiptDate !== b.receiptDate) return a.receiptDate.localeCompare(b.receiptDate);
-          return a.rowNum - b.rowNum;
+          return a.id - b.id;
         });
 
       if (msgs.length === 0) {
@@ -844,7 +985,6 @@
       });
 
       box.innerHTML = html;
-      // 최신 메시지가 바로 보이도록 하단으로 자동 스크롤
       requestAnimationFrame(function() {
         box.scrollTop = box.scrollHeight;
       });
@@ -873,6 +1013,13 @@
       if (box) box.style.display = 'none';
     }
 
+    function findProjectMeta(projectName) {
+      const clean = String(projectName || '').trim();
+      if (!clean || !db || !db.projectsList) return { client: '', structure: '' };
+      const hit = db.projectsList.find(p => String(p.project_name || '').trim() === clean);
+      return hit ? { client: hit.client || '', structure: hit.structure || '' } : { client: '', structure: '' };
+    }
+
     function submitChatMessage() {
       const projInput = document.getElementById('chatProjInput');
       const msgInput = document.getElementById('chatMsgInput');
@@ -886,20 +1033,25 @@
         return;
       }
 
-      const form = {
+      const meta = findProjectMeta(project);
+      const row = {
+        receipt_date: getKstTodayStr(),
         category: '그외',
-        project: project,
-        deliveryDate: '',
-        workType: '그외업무',
+        dept: db.user.dept || '',
+        team: db.user.team || '',
+        author: db.user.name,
+        client: meta.client,
+        project_name: project,
         content: content,
-        elecApproval: '대기',
-        mechApproval: '대기'
+        delivery_date: '',
+        work_type: '그외업무',
+        elec_approval: '대기',
+        mech_approval: '대기',
+        progress: '대기'
       };
 
       if (msgInput) msgInput.value = '';
-      showToast('전송 중입니다...');
-
-      callServer('addShare', { token: authToken, form: form })
+      sbFetch('work_shares', { method: 'POST', body: row })
         .then(function() {
           showToast('등록되었습니다.');
           refreshData(true);
@@ -1179,13 +1331,13 @@
       `;
 
       if (targetEvents.length === 0) {
-        html += `<div class="card" style="text-align:center; color:#6b7280; font-size:13px;">${(scheduleLoaded && secondaryLoaded) ? '해당 조건의 일정이 없습니다.' : '데이터 불러오는 중...'}</div>`;
+        html += `<div class="card" style="text-align:center; color:#6b7280; font-size:13px;">${dataLoaded ? '해당 조건의 일정이 없습니다.' : '데이터 불러오는 중...'}</div>`;
       } else {
         targetEvents.slice(0, 100).forEach(ev => {
           const it = ev.raw;
           if (ev.kind === 'schedule') {
             html += `
-              <div class="card" onclick="openProcessModal(${it.rowNum})">
+              <div class="card" onclick="openProcessModal(${it.id})">
                 <div class="card-top">
                   <div class="card-client"><span class="badge b-blue">일정DB</span> ${esc(it.client || '-')} · 납품 ${esc(it.deliveryDate)}</div>
                   ${badgeHtml(it.status)}
@@ -1200,7 +1352,7 @@
             `;
           } else {
             html += `
-              <div class="card" onclick="openLeaveDetailModal(${it.rowNum})">
+              <div class="card" onclick="openLeaveDetailModal(${it.id})">
                 <div class="card-top">
                   <div class="card-client"><span class="badge b-yellow">${esc(it.type)}</span> ${esc(it.requester)} (${esc(it.team)})</div>
                   ${badgeHtml(it.finalStatus || '결재대기')}
@@ -1220,8 +1372,8 @@
       return it.step4 === '최종보고완료' || it.finalStatus === '승인완료' || (it.type === '야근' && it.step3 === '승인');
     }
 
-    function openLeaveDetailModal(rowNum) {
-      const it = (db.leaveList || []).find(x => x.rowNum === rowNum);
+    function openLeaveDetailModal(id) {
+      const it = (db.leaveList || []).find(x => x.id === id);
       if (!it) return;
 
       const isFinalDone = isLeaveCompleted(it);
@@ -1231,17 +1383,17 @@
       let stepBtn = '';
       if (it.finalStatus !== '반려' && !isFinalDone) {
         if (it.step1 === '대기' && ['유창범', '송창길'].indexOf(db.user.name) !== -1)
-          stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},1,'반려')">반려</button>`;
+          stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},1,'반려')">반려</button>`;
         else if (it.step1 === '승인' && it.step2 === '대기' && db.user.name === '민숙희')
-          stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},2,'반려')">반려</button>`;
+          stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},2,'반려')">반려</button>`;
         else if (it.step2 === '승인' && it.step3 === '대기' && db.user.name === '김명환')
-          stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},3,'반려')">반려</button>`;
+          stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},3,'반려')">반려</button>`;
         else if (!isNight && it.step3 === '승인' && it.step4 === '대기' && db.user.name === '이종택')
-          stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},4,'반려')">반려</button>`;
+          stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},4,'반려')">반려</button>`;
       }
 
       if (isAuthor && !isFinalDone) {
-        stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.rowNum})">수정</button><button class="btn-no" onclick="cancelLeave(${it.rowNum})">신청 취소</button>`;
+        stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.id})">수정</button><button class="btn-no" onclick="cancelLeave(${it.id})">신청 취소</button>`;
       }
 
       const finalBadge = isNight
@@ -1268,16 +1420,9 @@
       openModal();
     }
 
-    function approveLeaveFromModal(rowNum, step, action) {
+    function approveLeaveFromModal(id, step, action) {
       showConfirm(`[${action}] 처리하시겠습니까?`, function() {
-        showToast('처리 중입니다...');
-        callServer('approveLeave', { token: authToken, rowNum: rowNum, step: step, val: action })
-          .then(function() {
-            closeModal();
-            showToast(`[${action}] 처리되었습니다.`);
-            refreshData(true);
-          })
-          .catch(function(e) { showToast('오류: ' + e.message, true); });
+        processLeaveApproval(id, step, action, true);
       });
     }
 
@@ -1287,7 +1432,7 @@
       if (!container || !db) return;
 
       if (currentTab === 'schedule') {
-        if (!scheduleLoaded && db.scheduleList.length === 0) {
+        if (!dataLoaded && db.scheduleList.length === 0) {
           container.innerHTML = `<div class="card" style="text-align:center; color:#6b7280;">일정공정 데이터를 불러오는 중입니다...</div>`;
           return;
         }
@@ -1307,7 +1452,7 @@
         let html = `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">최근 ${filtered.length}건 (접수일자 최신순)</div>`;
         filtered.slice(0, pageLimit).forEach(it => {
           html += `
-            <div class="card" onclick="openProcessModal(${it.rowNum})">
+            <div class="card" onclick="openProcessModal(${it.id})">
               <div class="card-top">
                 <div class="card-client">${esc(it.client || '-')} · ${esc(it.receiptDate)}</div>
                 ${badgeHtml(it.status)}
@@ -1330,7 +1475,7 @@
         }
         container.innerHTML = html;
       } else if (currentTab === 'share') {
-        if (!secondaryLoaded && db.shareList.length === 0) {
+        if (!dataLoaded && db.shareList.length === 0) {
           container.innerHTML = `<div class="card" style="text-align:center; color:#6b7280;">업무공유 데이터를 불러오는 중입니다...</div>`;
           return;
         }
@@ -1367,9 +1512,9 @@
                 ⚡ 전기결제: ${badgeHtml(it.elecApproval)} &nbsp; ⚙️ 기계결제: ${badgeHtml(it.mechApproval)}
               </div>
               <div class="action-row">
-                ${canElec && it.elecApproval !== '승인' ? `<button class="btn-ok" onclick="approveShare(${it.rowNum},'elec','승인')">전기 승인</button><button class="btn-no" onclick="approveShare(${it.rowNum},'elec','반려')">전기 반려</button>` : ''}
-                ${canMech && it.mechApproval !== '승인' ? `<button class="btn-ok" onclick="approveShare(${it.rowNum},'mech','승인')">기계 승인</button><button class="btn-no" onclick="approveShare(${it.rowNum},'mech','반려')">기계 반려</button>` : ''}
-                ${isAuthor && !isBothApproved ? `<button class="btn-edit" onclick="openShareEditModal(${it.rowNum})">수정</button><button class="btn-no" onclick="cancelShare(${it.rowNum})">신청 취소</button>` : ''}
+                ${canElec && it.elecApproval !== '승인' ? `<button class="btn-ok" onclick="approveShare(${it.id},'elec','승인')">전기 승인</button><button class="btn-no" onclick="approveShare(${it.id},'elec','반려')">전기 반려</button>` : ''}
+                ${canMech && it.mechApproval !== '승인' ? `<button class="btn-ok" onclick="approveShare(${it.id},'mech','승인')">기계 승인</button><button class="btn-no" onclick="approveShare(${it.id},'mech','반려')">기계 반려</button>` : ''}
+                ${isAuthor && !isBothApproved ? `<button class="btn-edit" onclick="openShareEditModal(${it.id})">수정</button><button class="btn-no" onclick="cancelShare(${it.id})">신청 취소</button>` : ''}
               </div>
             </div>
           `;
@@ -1381,8 +1526,8 @@
       }
     }
 
-    function openProcessModal(rowNum) {
-      const it = db.scheduleList.find(x => x.rowNum === rowNum);
+    function openProcessModal(id) {
+      const it = db.scheduleList.find(x => x.id === id);
       if (!it) return;
 
       const isAdmin = ADMINS.indexOf(db.user.name) !== -1;
@@ -1433,23 +1578,49 @@
           <label>특이사항 (전 직원 작성 가능)</label>
           <textarea id="m_remark" rows="3" placeholder="특이사항을 입력하세요">${esc(it.remark)}</textarea>
         </div>
-        <button class="btn-primary" style="width:100%; height:44px;" onclick="saveProcess(${rowNum})">저장하기</button>
+        <button class="btn-primary" style="width:100%; height:44px;" onclick="saveProcess(${id})">저장하기</button>
       `;
       openModal();
     }
 
-    function saveProcess(rowNum) {
-      const payload = {
-        rowNum: rowNum,
-        status: document.getElementById('m_status').value,
-        elecManager: document.getElementById('m_elecMgr').value,
-        mechManager: document.getElementById('m_mechMgr').value,
-        elecDone: document.getElementById('m_elecDone').checked,
-        mechDone: document.getElementById('m_mechDone').checked,
-        remark: document.getElementById('m_remark').value
+    function saveProcess(id) {
+      const it = db.scheduleList.find(x => x.id === id);
+      if (!it) return;
+
+      const isAdmin = ADMINS.indexOf(db.user.name) !== -1;
+      const canElec = isAdmin || isSamePerson(it.elecManager, db.user.name);
+      const canMech = isAdmin || isSamePerson(it.mechManager, db.user.name);
+
+      const patch = {
+        remark: document.getElementById('m_remark').value,
+        updated_at: new Date().toISOString()
       };
-      showToast('저장 중입니다...');
-      callServer('updateProcess', { token: authToken, payload: payload })
+
+      let nextStatus = it.status;
+      if (isAdmin) {
+        nextStatus = document.getElementById('m_status').value;
+        patch.elec_manager = document.getElementById('m_elecMgr').value;
+        patch.mech_manager = document.getElementById('m_mechMgr').value;
+      }
+
+      let elecDone = it.elecDone;
+      if (canElec) {
+        elecDone = document.getElementById('m_elecDone').checked;
+        patch.elec_done = elecDone;
+      }
+
+      let mechDone = it.mechDone;
+      if (canMech) {
+        mechDone = document.getElementById('m_mechDone').checked;
+        patch.mech_done = mechDone;
+      }
+
+      if (elecDone && mechDone) nextStatus = '완료';
+      if (isAdmin || ((canElec || canMech) && elecDone && mechDone)) {
+        patch.status = nextStatus;
+      }
+
+      sbFetch('schedules?id=eq.' + id, { method: 'PATCH', body: patch })
         .then(function() {
           closeModal();
           showToast('저장되었습니다.');
@@ -1458,7 +1629,7 @@
         .catch(function(e) { showToast('오류: ' + e.message, true); });
     }
 
-    /* ================= 업무공유 등록 / 수정 / 취소 ================= */
+    /* ================= 업무공유 등록 / 수정 / 취소 / 결제 ================= */
     function openShareCreateModal() {
       const canElec = ELEC_APPROVERS.indexOf(db.user.name) !== -1;
       const canMech = MECH_APPROVERS.indexOf(db.user.name) !== -1;
@@ -1502,8 +1673,8 @@
       updateShareWorkSelect('s_cat', 's_work');
     }
 
-    function openShareEditModal(rowNum) {
-      const it = (db.shareList || []).find(x => x.rowNum === rowNum);
+    function openShareEditModal(id) {
+      const it = (db.shareList || []).find(x => x.id === id);
       if (!it) return;
 
       document.getElementById('modalSheet').innerHTML = `
@@ -1532,7 +1703,7 @@
         </div>
         <div class="fg"><label>전달내용</label><textarea id="s_content" rows="3" placeholder="전달내용을 입력하세요">${esc(it.content)}</textarea></div>
         <div style="font-size:12px; color:#b91c1c; margin-bottom:10px;">※ 내용을 수정하면 전기·기계 결제 상태가 '대기'로 초기화됩니다.</div>
-        <button class="btn-primary" style="width:100%; height:44px;" onclick="submitShareEdit(${rowNum})">수정 저장하기</button>
+        <button class="btn-primary" style="width:100%; height:44px;" onclick="submitShareEdit(${id})">수정 저장하기</button>
       `;
       openModal();
       updateShareWorkSelect('s_cat', 's_work', it.workType);
@@ -1554,18 +1725,55 @@
     }
 
     function submitShare() {
-      const form = {
-        category: document.getElementById('s_cat').value,
-        project: document.getElementById('s_proj').value.trim(),
-        deliveryDate: document.getElementById('s_deliv').value,
-        workType: document.getElementById('s_work').value,
-        content: document.getElementById('s_content').value.trim(),
-        elecApproval: document.getElementById('s_elec').value,
-        mechApproval: document.getElementById('s_mech').value
+      const cat = document.getElementById('s_cat').value;
+      const proj = document.getElementById('s_proj').value.trim();
+      const deliv = document.getElementById('s_deliv').value;
+      const work = document.getElementById('s_work').value;
+      const content = document.getElementById('s_content').value.trim();
+      if (!content) { showToast('전달내용을 입력해 주세요.', true); return; }
+
+      const canElec = ELEC_APPROVERS.indexOf(db.user.name) !== -1;
+      const canMech = MECH_APPROVERS.indexOf(db.user.name) !== -1;
+      const elecVal = canElec ? document.getElementById('s_elec').value : '대기';
+      const mechVal = canMech ? document.getElementById('s_mech').value : '대기';
+      const bothOk = (elecVal === '승인' && mechVal === '승인');
+      const meta = findProjectMeta(proj);
+      const todayStr = getKstTodayStr();
+
+      const row = {
+        receipt_date: todayStr,
+        category: cat,
+        dept: db.user.dept || '',
+        team: db.user.team || '',
+        author: db.user.name,
+        client: meta.client,
+        project_name: proj,
+        content: content,
+        delivery_date: deliv,
+        work_type: work,
+        elec_approval: elecVal,
+        mech_approval: mechVal,
+        progress: bothOk ? '승인완료' : '대기'
       };
-      if (!form.content) { showToast('전달내용을 입력해 주세요.', true); return; }
-      showToast('등록 중입니다...');
-      callServer('addShare', { token: authToken, form: form })
+
+      sbFetch('work_shares', { method: 'POST', body: row })
+        .then(function() {
+          if (bothOk && cat === '일정') {
+            return sbFetch('schedules', {
+              method: 'POST',
+              body: {
+                receipt_date: todayStr,
+                client: meta.client,
+                project_name: proj,
+                work_desc: content,
+                delivery_date: deliv,
+                order_type: meta.structure,
+                work_type: work,
+                status: '진행'
+              }
+            });
+          }
+        })
         .then(function() {
           closeModal();
           showToast('업무공유가 등록되었습니다.');
@@ -1574,17 +1782,29 @@
         .catch(function(e) { showToast('오류: ' + e.message, true); });
     }
 
-    function submitShareEdit(rowNum) {
-      const form = {
-        category: document.getElementById('s_cat').value,
-        project: document.getElementById('s_proj').value.trim(),
-        deliveryDate: document.getElementById('s_deliv').value,
-        workType: document.getElementById('s_work').value,
-        content: document.getElementById('s_content').value.trim()
-      };
-      if (!form.content) { showToast('전달내용을 입력해 주세요.', true); return; }
-      showToast('수정 저장 중입니다...');
-      callServer('updateShare', { token: authToken, rowNum: rowNum, form: form })
+    function submitShareEdit(id) {
+      const cat = document.getElementById('s_cat').value;
+      const proj = document.getElementById('s_proj').value.trim();
+      const deliv = document.getElementById('s_deliv').value;
+      const work = document.getElementById('s_work').value;
+      const content = document.getElementById('s_content').value.trim();
+      if (!content) { showToast('전달내용을 입력해 주세요.', true); return; }
+
+      const meta = findProjectMeta(proj);
+      sbFetch('work_shares?id=eq.' + id, {
+        method: 'PATCH',
+        body: {
+          category: cat,
+          client: meta.client,
+          project_name: proj,
+          delivery_date: deliv,
+          work_type: work,
+          content: content,
+          elec_approval: '대기',
+          mech_approval: '대기',
+          progress: '대기'
+        }
+      })
         .then(function() {
           closeModal();
           showToast('업무공유가 수정되었습니다.');
@@ -1593,10 +1813,9 @@
         .catch(function(e) { showToast('오류: ' + e.message, true); });
     }
 
-    function cancelShare(rowNum) {
+    function cancelShare(id) {
       showConfirm('등록한 업무공유 신청을 취소하시겠습니까?', function() {
-        showToast('신청 취소 처리 중입니다...');
-        callServer('cancelShare', { token: authToken, rowNum: rowNum })
+        sbFetch('work_shares?id=eq.' + id, { method: 'DELETE' })
           .then(function() {
             showToast('업무공유 신청이 취소되었습니다.');
             refreshData(true);
@@ -1605,11 +1824,43 @@
       });
     }
 
-    function approveShare(rowNum, side, action) {
+    function approveShare(id, side, action) {
+      const it = (db.shareList || []).find(x => x.id === id);
+      if (!it) return;
       const label = side === 'elec' ? '전기' : '기계';
+
       showConfirm(`${label}결제를 [${action}] 처리하시겠습니까?`, function() {
-        showToast('결제 처리 중입니다...');
-        callServer('approveShare', { token: authToken, rowNum: rowNum, side: side, val: action })
+        const nextElec = side === 'elec' ? action : it.elecApproval;
+        const nextMech = side === 'mech' ? action : it.mechApproval;
+        const bothOk = (nextElec === '승인' && nextMech === '승인');
+        const hasReject = (nextElec === '반려' || nextMech === '반려');
+
+        const patch = {
+          elec_approval: nextElec,
+          mech_approval: nextMech,
+          progress: bothOk ? '승인완료' : (hasReject ? '반려' : '대기')
+        };
+
+        sbFetch('work_shares?id=eq.' + id, { method: 'PATCH', body: patch })
+          .then(function() {
+            // 전기·기계 모두 승인 시 '일정' 항목은 일정DB(schedules)로 자동 등록
+            if (bothOk && it.category === '일정') {
+              const meta = findProjectMeta(it.project);
+              return sbFetch('schedules', {
+                method: 'POST',
+                body: {
+                  receipt_date: it.receiptDate || getKstTodayStr(),
+                  client: it.client || meta.client,
+                  project_name: it.project,
+                  work_desc: it.content,
+                  delivery_date: it.deliveryDate,
+                  order_type: meta.structure,
+                  work_type: it.workType,
+                  status: '진행'
+                }
+              });
+            }
+          })
           .then(function() {
             showToast(`${label}결제 [${action}] 처리되었습니다.`);
             refreshData(true);
@@ -1618,7 +1869,7 @@
       });
     }
 
-    /* ================= 휴가·외근·야근 신청 / 수정 / 취소 ================= */
+    /* ================= 휴가·외근·야근 신청 / 수정 / 취소 / 결재 ================= */
     function renderLeaveTab(root) {
       const lt = filterState.leaveType;
       const filtered = db.leaveList.filter(it => {
@@ -1641,7 +1892,7 @@
         </div>
       `;
 
-      if (!secondaryLoaded && db.leaveList.length === 0) {
+      if (!dataLoaded && db.leaveList.length === 0) {
         html += `<div class="card" style="text-align:center; color:#6b7280;">결재 내역을 불러오는 중입니다...</div>`;
         root.innerHTML = html;
         return;
@@ -1659,17 +1910,17 @@
         let stepBtn = '';
         if (it.finalStatus !== '반려' && !isFinalDone) {
           if (it.step1 === '대기' && ['유창범', '송창길'].indexOf(db.user.name) !== -1)
-            stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.rowNum},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeave(${it.rowNum},1,'반려')">반려</button>`;
+            stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeave(${it.id},1,'반려')">반려</button>`;
           else if (it.step1 === '승인' && it.step2 === '대기' && db.user.name === '민숙희')
-            stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.rowNum},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeave(${it.rowNum},2,'반려')">반려</button>`;
+            stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeave(${it.id},2,'반려')">반려</button>`;
           else if (it.step2 === '승인' && it.step3 === '대기' && db.user.name === '김명환')
-            stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.rowNum},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeave(${it.rowNum},3,'반려')">반려</button>`;
+            stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeave(${it.id},3,'반려')">반려</button>`;
           else if (!isNight && it.step3 === '승인' && it.step4 === '대기' && db.user.name === '이종택')
-            stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.rowNum},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeave(${it.rowNum},4,'반려')">반려</button>`;
+            stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeave(${it.id},4,'반려')">반려</button>`;
         }
 
         if (isAuthor && !isFinalDone) {
-          stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.rowNum})">수정</button><button class="btn-no" onclick="cancelLeave(${it.rowNum})">신청 취소</button>`;
+          stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.id})">수정</button><button class="btn-no" onclick="cancelLeave(${it.id})">신청 취소</button>`;
         }
 
         const finalBadge = isNight
@@ -1709,8 +1960,8 @@
       openModal();
     }
 
-    function openLeaveEditModal(rowNum) {
-      const it = (db.leaveList || []).find(x => x.rowNum === rowNum);
+    function openLeaveEditModal(id) {
+      const it = (db.leaveList || []).find(x => x.id === id);
       if (!it) return;
 
       const leaveTypes = ['연차', '반차', '외근', '출장', '야근', '병가·기타'];
@@ -1726,21 +1977,36 @@
         <div class="fg"><label>종료일</label><input type="date" id="l_end" value="${esc(it.endDate)}"></div>
         <div class="fg"><label>사유</label><textarea id="l_reason" rows="3">${esc(it.reason)}</textarea></div>
         <div style="font-size:12px; color:#b91c1c; margin-bottom:10px;">※ 내용을 수정하면 1차~최종 결재가 '대기'로 초기화됩니다.</div>
-        <button class="btn-primary" style="width:100%; height:44px;" onclick="submitLeaveEdit(${rowNum})">수정 저장하기</button>
+        <button class="btn-primary" style="width:100%; height:44px;" onclick="submitLeaveEdit(${id})">수정 저장하기</button>
       `;
       openModal();
     }
 
     function submitLeave() {
-      const form = {
-        type: document.getElementById('l_type').value,
-        startDate: document.getElementById('l_start').value,
-        endDate: document.getElementById('l_end').value,
-        reason: document.getElementById('l_reason').value.trim()
-      };
-      if (!form.startDate || !form.endDate || !form.reason) { showToast('시작일, 종료일, 사유를 모두 입력해 주세요.', true); return; }
-      showToast('결재 요청 중입니다...');
-      callServer('submitLeave', { token: authToken, form: form })
+      const type = document.getElementById('l_type').value;
+      const startDate = document.getElementById('l_start').value;
+      const endDate = document.getElementById('l_end').value;
+      const reason = document.getElementById('l_reason').value.trim();
+      if (!startDate || !endDate || !reason) { showToast('시작일, 종료일, 사유를 모두 입력해 주세요.', true); return; }
+
+      sbFetch('leave_requests', {
+        method: 'POST',
+        body: {
+          request_date: getKstTodayStr(),
+          requester: db.user.name,
+          team: db.user.team || '',
+          dept: db.user.dept || '',
+          type: type,
+          start_date: startDate,
+          end_date: endDate,
+          reason: reason,
+          step1: '대기',
+          step2: '대기',
+          step3: '대기',
+          step4: '대기',
+          final_status: '결재대기'
+        }
+      })
         .then(function() {
           closeModal();
           showToast('결재 요청이 등록되었습니다.');
@@ -1749,16 +2015,27 @@
         .catch(function(e) { showToast('오류: ' + e.message, true); });
     }
 
-    function submitLeaveEdit(rowNum) {
-      const form = {
-        type: document.getElementById('l_type').value,
-        startDate: document.getElementById('l_start').value,
-        endDate: document.getElementById('l_end').value,
-        reason: document.getElementById('l_reason').value.trim()
-      };
-      if (!form.startDate || !form.endDate || !form.reason) { showToast('시작일, 종료일, 사유를 모두 입력해 주세요.', true); return; }
-      showToast('수정 저장 중입니다...');
-      callServer('updateLeave', { token: authToken, rowNum: rowNum, form: form })
+    function submitLeaveEdit(id) {
+      const type = document.getElementById('l_type').value;
+      const startDate = document.getElementById('l_start').value;
+      const endDate = document.getElementById('l_end').value;
+      const reason = document.getElementById('l_reason').value.trim();
+      if (!startDate || !endDate || !reason) { showToast('시작일, 종료일, 사유를 모두 입력해 주세요.', true); return; }
+
+      sbFetch('leave_requests?id=eq.' + id, {
+        method: 'PATCH',
+        body: {
+          type: type,
+          start_date: startDate,
+          end_date: endDate,
+          reason: reason,
+          step1: '대기',
+          step2: '대기',
+          step3: '대기',
+          step4: '대기',
+          final_status: '결재대기'
+        }
+      })
         .then(function() {
           closeModal();
           showToast('결재 신청이 수정되었습니다.');
@@ -1767,11 +2044,10 @@
         .catch(function(e) { showToast('오류: ' + e.message, true); });
     }
 
-    function cancelLeave(rowNum) {
+    function cancelLeave(id) {
       showConfirm('신청한 휴가·외근·야근 결재를 취소하시겠습니까?', function() {
         closeModal();
-        showToast('결재 취소 처리 중입니다...');
-        callServer('cancelLeave', { token: authToken, rowNum: rowNum })
+        sbFetch('leave_requests?id=eq.' + id, { method: 'DELETE' })
           .then(function() {
             showToast('결재 신청이 취소되었습니다.');
             refreshData(false);
@@ -1780,15 +2056,44 @@
       });
     }
 
-    function approveLeave(rowNum, step, action) {
+    function processLeaveApproval(id, step, action, closeAfter) {
+      const it = (db.leaveList || []).find(x => x.id === id);
+      if (!it) return;
+
+      const patch = {};
+      if (step === 1) {
+        patch.step1 = action;
+        patch.final_status = (action === '반려') ? '반려' : '결재진행중';
+      } else if (step === 2) {
+        patch.step2 = action;
+        patch.final_status = (action === '반려') ? '반려' : '결재진행중';
+      } else if (step === 3) {
+        patch.step3 = action;
+        if (action === '반려') {
+          patch.final_status = '반려';
+        } else if (it.type === '야근') {
+          // 야근은 대표이사 결재 없이 전무 승인 시 즉시 승인완료
+          patch.final_status = '승인완료';
+        } else {
+          patch.final_status = '결재진행중';
+        }
+      } else if (step === 4) {
+        patch.step4 = (action === '승인') ? '최종보고완료' : '반려';
+        patch.final_status = (action === '승인') ? '승인완료' : '반려';
+      }
+
+      sbFetch('leave_requests?id=eq.' + id, { method: 'PATCH', body: patch })
+        .then(function() {
+          if (closeAfter) closeModal();
+          showToast(`[${action}] 처리되었습니다.`);
+          refreshData(false);
+        })
+        .catch(function(e) { showToast('오류: ' + e.message, true); });
+    }
+
+    function approveLeave(id, step, action) {
       showConfirm(`[${action}] 처리하시겠습니까?`, function() {
-        showToast('결재 처리 중입니다...');
-        callServer('approveLeave', { token: authToken, rowNum: rowNum, step: step, val: action })
-          .then(function() {
-            showToast(`[${action}] 처리되었습니다.`);
-            refreshData(false);
-          })
-          .catch(function(e) { showToast('오류: ' + e.message, true); });
+        processLeaveApproval(id, step, action, false);
       });
     }
 
@@ -1805,7 +2110,7 @@
           ${canNotice ? `<button class="btn-primary" onclick="openNoticeModal()">+ 공지 등록</button>` : ''}
         </div>
       `;
-      if (!secondaryLoaded && db.noticeList.length === 0) {
+      if (!dataLoaded && db.noticeList.length === 0) {
         html += `<div class="card" style="text-align:center; color:#6b7280;">공지사항을 불러오는 중입니다...</div>`;
       } else {
         db.noticeList.forEach(n => {
@@ -1855,15 +2160,25 @@
     }
 
     function submitNotice() {
-      const form = {
-        type: document.getElementById('n_type').value,
-        title: document.getElementById('n_title').value.trim(),
-        content: document.getElementById('n_content').value.trim(),
-        pinned: document.getElementById('n_pin').checked
-      };
-      if (!form.title || !form.content) { showToast('제목과 내용을 입력해 주세요.', true); return; }
-      showToast('공지 등록 중입니다...');
-      callServer('addNotice', { token: authToken, form: form })
+      const type = document.getElementById('n_type').value;
+      const title = document.getElementById('n_title').value.trim();
+      const content = document.getElementById('n_content').value.trim();
+      const pinned = document.getElementById('n_pin').checked;
+      if (!title || !content) { showToast('제목과 내용을 입력해 주세요.', true); return; }
+
+      const nextNo = 'N-' + ('000' + ((db.noticeList ? db.noticeList.length : 0) + 1)).slice(-3);
+      sbFetch('notices', {
+        method: 'POST',
+        body: {
+          notice_no: nextNo,
+          type: type,
+          title: title,
+          author: db.user.name,
+          notice_date: getKstTodayStr(),
+          pinned: pinned,
+          content: content
+        }
+      })
         .then(function() {
           closeModal();
           showToast('공지사항이 등록되었습니다.');
@@ -1879,8 +2194,10 @@
       if (e.key === 'Enter') doLogin();
     });
 
-    if (authToken) refreshData(false);
+    // 이전에 로그인한 사용자 정보가 있으면 즉시 데이터 로드
+    if (currentUser) {
+      refreshData(false);
+    }
   </script>
-</body>
-</html> 
-```
+</body>sb_publishable_2FIDxSD-76H2JUzyfhxcyA_aZGhxG-5
+</html>https://yuvoldqfdhaywhvcyyvi.supabase.co
