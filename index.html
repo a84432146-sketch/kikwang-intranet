@@ -178,19 +178,96 @@
     .ev-lv  { background: #fef3c7; color: #92400e; }
     .ev-more { font-size: 9.5px; color: #4b5563; font-weight: bold; padding-left: 2px; }
 
-    /* 하단 고정 탭바 (5개 메뉴) */
+    /* 그외 업무 톡방 전용 스타일 */
+    .chat-box {
+      display: flex; flex-direction: column;
+      height: calc(100dvh - 134px);
+      background: #bacee0; border-radius: 12px; overflow: hidden;
+      border: 1px solid #cbd5e1;
+    }
+    .chat-header-info {
+      background: rgba(30, 41, 59, 0.85); color: #f8fafc;
+      padding: 8px 12px; font-size: 12px; font-weight: bold;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .chat-messages {
+      flex: 1; overflow-y: auto; padding: 12px 10px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .chat-row {
+      display: flex; flex-direction: column; max-width: 84%;
+    }
+    .chat-row.other { align-self: flex-start; align-items: flex-start; }
+    .chat-row.mine  { align-self: flex-end; align-items: flex-end; }
+    .chat-sender {
+      font-size: 11.5px; font-weight: bold; color: #1e293b;
+      margin-bottom: 4px; padding: 0 4px;
+    }
+    .chat-bubble-wrap {
+      display: flex; align-items: flex-end; gap: 5px;
+    }
+    .chat-row.mine .chat-bubble-wrap { flex-direction: row-reverse; }
+    .chat-bubble {
+      padding: 10px 12px; border-radius: 14px; font-size: 13.5px;
+      line-height: 1.45; word-break: break-word;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+    .chat-row.other .chat-bubble {
+      background: #ffffff; color: #111827; border-top-left-radius: 3px;
+    }
+    .chat-row.mine .chat-bubble {
+      background: #fee500; color: #111827; border-top-right-radius: 3px;
+    }
+    .chat-meta-tag {
+      font-size: 11.5px; color: #334155; font-weight: bold;
+      margin-bottom: 4px; padding-bottom: 4px;
+      border-bottom: 1px solid rgba(0,0,0,0.08);
+    }
+    .chat-text { white-space: pre-wrap; }
+    .chat-date {
+      font-size: 10px; color: #334155; white-space: nowrap; flex-shrink: 0;
+    }
+    .chat-composer {
+      position: relative; background: #ffffff; padding: 8px 10px;
+      border-top: 1px solid #d1d5db; display: flex; flex-direction: column; gap: 6px;
+    }
+    .chat-proj-wrap { position: relative; width: 100%; }
+    .chat-proj-input {
+      width: 100%; height: 36px; padding: 0 10px;
+      border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #f8fafc;
+    }
+    .chat-suggest-up {
+      display: none; position: absolute; bottom: 40px; left: 0; right: 0; z-index: 50;
+      max-height: 170px; overflow-y: auto; background: #ffffff;
+      border: 1px solid #9ca3af; border-radius: 8px;
+      box-shadow: 0 -4px 14px rgba(0,0,0,0.15);
+    }
+    .chat-send-row {
+      display: flex; gap: 6px; align-items: center;
+    }
+    .chat-msg-input {
+      flex: 1; height: 40px; padding: 0 12px;
+      border: 1px solid #cbd5e1; border-radius: 20px; font-size: 14px; background: #ffffff;
+    }
+    .chat-send-btn {
+      height: 40px; padding: 0 16px; border: none; border-radius: 20px;
+      background: #374151; color: #ffffff; font-size: 13px; font-weight: bold; cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* 하단 고정 탭바 (6개 메뉴) */
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; height: 64px; z-index: 40;
       background: #ffffff; border-top: 1px solid #d1d5db;
-      display: grid; grid-template-columns: repeat(5, 1fr);
+      display: grid; grid-template-columns: repeat(6, 1fr);
     }
     .nav-btn {
       border: none; background: none; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 2px;
-      font-size: 11px; color: #6b7280; font-weight: bold; cursor: pointer; padding: 4px 1px;
+      font-size: 10.5px; color: #6b7280; font-weight: bold; cursor: pointer; padding: 4px 1px;
     }
     .nav-btn.active { color: #111827; background: #f3f4f6; }
-    .nav-icon { font-size: 18px; line-height: 1; }
+    .nav-icon { font-size: 17px; line-height: 1; }
 
     /* 모달 */
     .modal-bg {
@@ -279,6 +356,7 @@
       <button class="nav-btn active" id="nav-schedule" onclick="setTab('schedule')"><span class="nav-icon">📋</span><span>일정공정</span></button>
       <button class="nav-btn" id="nav-calendar" onclick="setTab('calendar')"><span class="nav-icon">🗓️</span><span>캘린더</span></button>
       <button class="nav-btn" id="nav-share" onclick="setTab('share')"><span class="nav-icon">🤝</span><span>업무공유</span></button>
+      <button class="nav-btn" id="nav-chat" onclick="setTab('chat')"><span class="nav-icon">💬</span><span>그외톡방</span></button>
       <button class="nav-btn" id="nav-leave" onclick="setTab('leave')"><span class="nav-icon">📝</span><span>휴가결재</span></button>
       <button class="nav-btn" id="nav-notice" onclick="setTab('notice')"><span class="nav-icon">📢</span><span>공지/조직</span></button>
     </div>
@@ -391,6 +469,16 @@
       return `${y}-${m}-${d}`;
     }
 
+    function getKstOneMonthAgoStr() {
+      const now = new Date();
+      const kst = new Date(now.getTime() + (9 * 60 + now.getTimezoneOffset()) * 60000);
+      kst.setMonth(kst.getMonth() - 1);
+      const y = kst.getFullYear();
+      const m = String(kst.getMonth() + 1).padStart(2, '0');
+      const d = String(kst.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
     const todayStrInit = getKstTodayStr();
     const [initY, initM] = todayStrInit.split('-').map(Number);
 
@@ -435,6 +523,17 @@
       const target = selectedVal !== undefined ? selectedVal : workSel.value;
       workSel.innerHTML = list.map(w => `<option value="${w}">${w}</option>`).join('');
       workSel.value = list.includes(target) ? target : list[0];
+    }
+
+    // 작성자 이름 -> "팀 이름 직급" 변환
+    function getAuthorDisplayTitle(authorName, fallbackTeam) {
+      const clean = String(authorName || '').trim();
+      if (!clean) return '-';
+      const member = (db.orgList || []).find(o => o.name === clean);
+      if (member) {
+        return `${member.team ? member.team + ' ' : ''}${member.name}${member.rank ? ' ' + member.rank : ''}`.trim();
+      }
+      return `${fallbackTeam ? fallbackTeam + ' ' : ''}${clean}`.trim();
     }
 
     function isSamePerson(mgrVal, fullName) {
@@ -525,6 +624,8 @@
 
           if (silent && currentTab === 'calendar' && document.getElementById('calDynamicArea')) {
             renderCalendarBody();
+          } else if (silent && currentTab === 'chat' && document.getElementById('chatMessages')) {
+            renderChatMessagesOnly();
           } else if (silent && document.getElementById('listContainer')) {
             renderListOnly();
           } else {
@@ -542,6 +643,9 @@
 
               if (currentTab === 'calendar' && document.getElementById('calDynamicArea')) {
                 renderCalendarBody();
+              } else if (currentTab === 'chat') {
+                if (document.getElementById('chatMessages')) renderChatMessagesOnly();
+                else render();
               } else if (currentTab === 'share') {
                 if (document.getElementById('listContainer')) renderListOnly();
                 else render();
@@ -646,11 +750,162 @@
         });
 
         renderListOnly();
+      } else if (currentTab === 'chat') {
+        renderChatTab(root);
       } else if (currentTab === 'leave') {
         renderLeaveTab(root);
       } else {
         renderNoticeOrgTab(root);
       }
+    }
+
+    /* ================= 그외 업무 톡방 탭 ================= */
+    function renderChatTab(root) {
+      root.innerHTML = `
+        <div class="chat-box">
+          <div class="chat-header-info">
+            <span>💬 그외 업무 톡방</span>
+            <span style="font-size:11px; color:#cbd5e1;">최근 1개월 대화</span>
+          </div>
+          <div id="chatMessages" class="chat-messages"></div>
+          <div class="chat-composer">
+            <div class="chat-proj-wrap">
+              <input type="text" id="chatProjInput" class="chat-proj-input"
+                placeholder="프로젝트명 검색/선택 (선택사항)"
+                oninput="filterChatProjects(this.value)"
+                onfocus="filterChatProjects(this.value)">
+              <div id="chatProjSuggest" class="chat-suggest-up"></div>
+            </div>
+            <div class="chat-send-row">
+              <input type="text" id="chatMsgInput" class="chat-msg-input" placeholder="전달내용을 입력하세요...">
+              <button type="button" class="chat-send-btn" onclick="submitChatMessage()">전송</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('chatMsgInput').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitChatMessage();
+        }
+      });
+
+      renderChatMessagesOnly();
+    }
+
+    function renderChatMessagesOnly() {
+      const box = document.getElementById('chatMessages');
+      if (!box || !db) return;
+
+      if (!secondaryLoaded && db.shareList.length === 0) {
+        box.innerHTML = `<div style="text-align:center; color:#334155; font-size:13px; padding:30px 0;">톡방 대화를 불러오는 중입니다...</div>`;
+        return;
+      }
+
+      const cutoff = getKstOneMonthAgoStr();
+      // 업무구분이 '그외'이고 최근 1개월 이내인 데이터 필터링 후 과거->최신순(오름차순) 정렬
+      const msgs = (db.shareList || [])
+        .filter(it => it.category === '그외' && (!it.receiptDate || it.receiptDate >= cutoff))
+        .slice()
+        .sort((a, b) => {
+          if (a.receiptDate !== b.receiptDate) return a.receiptDate.localeCompare(b.receiptDate);
+          return a.rowNum - b.rowNum;
+        });
+
+      if (msgs.length === 0) {
+        box.innerHTML = `<div style="text-align:center; color:#334155; font-size:13px; padding:30px 0;">최근 1개월 내 등록된 '그외' 업무 대화가 없습니다.</div>`;
+        return;
+      }
+
+      let html = '';
+      msgs.forEach(it => {
+        const isMine = (it.author === db.user.name);
+        const senderTitle = getAuthorDisplayTitle(it.author, it.team);
+        const clientText = it.client || '-';
+        const projText = it.project || '-';
+
+        html += `
+          <div class="chat-row ${isMine ? 'mine' : 'other'}">
+            <div class="chat-sender">${esc(senderTitle)}</div>
+            <div class="chat-bubble-wrap">
+              <div class="chat-bubble">
+                <div class="chat-meta-tag">
+                  거래처: ${esc(clientText)}<br>
+                  프로젝트: ${esc(projText)}
+                </div>
+                <div class="chat-text">${esc(it.content)}</div>
+              </div>
+              <span class="chat-date">${esc(it.receiptDate)}</span>
+            </div>
+          </div>
+        `;
+      });
+
+      box.innerHTML = html;
+      // 최신 메시지가 바로 보이도록 하단으로 자동 스크롤
+      requestAnimationFrame(function() {
+        box.scrollTop = box.scrollHeight;
+      });
+    }
+
+    function filterChatProjects(val) {
+      const box = document.getElementById('chatProjSuggest');
+      if (!box) return;
+      const q = (val || '').trim().toLowerCase();
+      const list = db.projectNames || [];
+      const hits = q ? list.filter(p => p.toLowerCase().includes(q)).slice(0, 20) : list.slice(0, 20);
+      if (hits.length === 0) {
+        box.style.display = 'none';
+        return;
+      }
+      box.innerHTML = hits.map(p =>
+        `<div class="suggest-item" onclick="pickChatProject('${esc(p).replace(/'/g,"\\'")}')">${esc(p)}</div>`
+      ).join('');
+      box.style.display = 'block';
+    }
+
+    function pickChatProject(name) {
+      const input = document.getElementById('chatProjInput');
+      const box = document.getElementById('chatProjSuggest');
+      if (input) input.value = name;
+      if (box) box.style.display = 'none';
+    }
+
+    function submitChatMessage() {
+      const projInput = document.getElementById('chatProjInput');
+      const msgInput = document.getElementById('chatMsgInput');
+      const suggestBox = document.getElementById('chatProjSuggest');
+      if (suggestBox) suggestBox.style.display = 'none';
+
+      const content = (msgInput ? msgInput.value : '').trim();
+      const project = (projInput ? projInput.value : '').trim();
+      if (!content) {
+        showToast('전달내용을 입력해 주세요.', true);
+        return;
+      }
+
+      const form = {
+        category: '그외',
+        project: project,
+        deliveryDate: '',
+        workType: '그외업무',
+        content: content,
+        elecApproval: '대기',
+        mechApproval: '대기'
+      };
+
+      if (msgInput) msgInput.value = '';
+      showToast('전송 중입니다...');
+
+      callServer('addShare', { token: authToken, form: form })
+        .then(function() {
+          showToast('등록되었습니다.');
+          refreshData(true);
+        })
+        .catch(function(e) {
+          showToast('오류: ' + e.message, true);
+        });
     }
 
     /* ================= 캘린더 탭 ================= */
@@ -960,12 +1215,17 @@
       area.innerHTML = html;
     }
 
+    function isLeaveCompleted(it) {
+      return it.step4 === '최종보고완료' || it.finalStatus === '승인완료' || (it.type === '야근' && it.step3 === '승인');
+    }
+
     function openLeaveDetailModal(rowNum) {
       const it = (db.leaveList || []).find(x => x.rowNum === rowNum);
       if (!it) return;
 
-      const isFinalDone = (it.step4 === '최종보고완료' || it.finalStatus === '승인완료');
+      const isFinalDone = isLeaveCompleted(it);
       const isAuthor = (it.requester === db.user.name);
+      const isNight = (it.type === '야근');
 
       let stepBtn = '';
       if (it.finalStatus !== '반려' && !isFinalDone) {
@@ -975,13 +1235,17 @@
           stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},2,'반려')">반려</button>`;
         else if (it.step2 === '승인' && it.step3 === '대기' && db.user.name === '김명환')
           stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},3,'반려')">반려</button>`;
-        else if (it.step3 === '승인' && it.step4 === '대기' && db.user.name === '이종택')
+        else if (!isNight && it.step3 === '승인' && it.step4 === '대기' && db.user.name === '이종택')
           stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.rowNum},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeaveFromModal(${it.rowNum},4,'반려')">반려</button>`;
       }
 
       if (isAuthor && !isFinalDone) {
         stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.rowNum})">수정</button><button class="btn-no" onclick="cancelLeave(${it.rowNum})">신청 취소</button>`;
       }
+
+      const finalBadge = isNight
+        ? (it.step3 === '승인' ? badgeHtml('승인완료') : badgeHtml('전무전결'))
+        : badgeHtml(it.finalStatus || it.step4);
 
       document.getElementById('modalSheet').innerHTML = `
         <div class="modal-head">
@@ -995,7 +1259,7 @@
           <div><strong>사유:</strong> ${esc(it.reason)}</div>
           <div style="margin-top:8px;">
             <strong>결재 현황:</strong><br>
-            1차: ${badgeHtml(it.step1)} → 2차: ${badgeHtml(it.step2)} → 3차: ${badgeHtml(it.step3)} → 최종: ${badgeHtml(it.finalStatus || it.step4)}
+            1차: ${badgeHtml(it.step1)} → 2차: ${badgeHtml(it.step2)} → 3차: ${badgeHtml(it.step3)} → 최종: ${finalBadge}
           </div>
         </div>
         ${stepBtn ? `<div class="action-row" style="margin-top:16px;">${stepBtn}</div>` : ''}
@@ -1357,7 +1621,7 @@
     function renderLeaveTab(root) {
       const lt = filterState.leaveType;
       const filtered = db.leaveList.filter(it => {
-        if (it.step4 === '최종보고완료' || it.finalStatus === '승인완료') return false;
+        if (isLeaveCompleted(it)) return false;
         return lt === '전체' || it.type === lt;
       });
 
@@ -1387,8 +1651,9 @@
       }
 
       filtered.forEach(it => {
-        const isFinalDone = (it.step4 === '최종보고완료' || it.finalStatus === '승인완료');
+        const isFinalDone = isLeaveCompleted(it);
         const isAuthor = (it.requester === db.user.name);
+        const isNight = (it.type === '야근');
 
         let stepBtn = '';
         if (it.finalStatus !== '반려' && !isFinalDone) {
@@ -1398,13 +1663,17 @@
             stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.rowNum},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeave(${it.rowNum},2,'반려')">반려</button>`;
           else if (it.step2 === '승인' && it.step3 === '대기' && db.user.name === '김명환')
             stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.rowNum},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeave(${it.rowNum},3,'반려')">반려</button>`;
-          else if (it.step3 === '승인' && it.step4 === '대기' && db.user.name === '이종택')
+          else if (!isNight && it.step3 === '승인' && it.step4 === '대기' && db.user.name === '이종택')
             stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.rowNum},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeave(${it.rowNum},4,'반려')">반려</button>`;
         }
 
         if (isAuthor && !isFinalDone) {
           stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.rowNum})">수정</button><button class="btn-no" onclick="cancelLeave(${it.rowNum})">신청 취소</button>`;
         }
+
+        const finalBadge = isNight
+          ? (it.step3 === '승인' ? badgeHtml('승인완료') : badgeHtml('전무전결'))
+          : badgeHtml(it.step4);
 
         html += `
           <div class="card">
@@ -1415,7 +1684,7 @@
             <div class="card-title">${esc(it.startDate)} ~ ${esc(it.endDate)}</div>
             <div class="card-meta">
               사유: ${esc(it.reason)}<br>
-              1차: ${badgeHtml(it.step1)} → 2차: ${badgeHtml(it.step2)} → 3차: ${badgeHtml(it.step3)} → 최종: ${badgeHtml(it.step4)}
+              1차: ${badgeHtml(it.step1)} → 2차: ${badgeHtml(it.step2)} → 3차: ${badgeHtml(it.step3)} → 최종: ${finalBadge}
             </div>
             ${stepBtn ? `<div class="action-row">${stepBtn}</div>` : ''}
           </div>
@@ -1612,4 +1881,5 @@
     if (authToken) refreshData(false);
   </script>
 </body>
-</html>
+</html> 
+```
