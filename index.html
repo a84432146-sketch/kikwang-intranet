@@ -668,7 +668,8 @@
       document.getElementById('nav-' + tab).classList.add('active');
       render();
       window.scrollTo(0, 0);
-      refreshData(true);
+      // 탭 이동 시 매번 서버를 부르지 않고 이미 불러온 데이터를 즉시 표시
+      // 최신 데이터가 필요할 때만 상단 [새로고침] 버튼 또는 등록/승인 후 자동 갱신
     }
 
     function badgeHtml(text) {
