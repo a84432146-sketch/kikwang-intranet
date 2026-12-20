@@ -1,130 +1,140 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#374151">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="기광 인트라넷">
-  <title>기광엔지니어링 사내 인트라넷</title>
-  <link rel="manifest" href="./manifest.json">
-  <link rel="apple-touch-icon" href="./icon-192.png">
-  <style>
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif; background: #f3f4f6; color: #111827; padding-bottom: 76px; }
-    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: #e5e7eb; }
-    .login-card { width: 100%; max-width: 380px; background: #ffffff; border-radius: 16px; padding: 28px 22px; box-shadow: 0 8px 24px rgba(0,0,0,0.08); text-align: center; }
-    .login-card h1 { margin: 0 0 6px; font-size: 20px; color: #1f2937; }
-    .login-card p { margin: 0 0 20px; font-size: 13px; color: #4b5563; }
-    .pin-input { width: 100%; height: 48px; font-size: 20px; text-align: center; letter-spacing: 6px; border: 2px solid #9ca3af; border-radius: 10px; outline: none; margin-bottom: 12px; }
-    .pin-input:focus { border-color: #374151; }
-    .topbar { position: sticky; top: 0; z-index: 30; background: #374151; color: #ffffff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; }
-    .topbar-title { font-size: 16px; font-weight: bold; }
-    .topbar-user { font-size: 12px; color: #e5e7eb; margin-top: 2px; }
-    .btn-sm { background: #4b5563; color: #fff; border: none; border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: bold; cursor: pointer; }
-    .content { padding: 12px; max-width: 760px; margin: 0 auto; }
-    .toolbar { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-    .toolbar input, .toolbar select { flex: 1; min-width: 110px; height: 40px; padding: 0 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; background: #fff; }
-    .btn-primary { height: 40px; padding: 0 14px; border: none; border-radius: 8px; background: #374151; color: #fff; font-size: 13px; font-weight: bold; cursor: pointer; }
-    .btn-primary:disabled { background: #9ca3af; cursor: not-allowed; }
-    .btn-more { width: 100%; height: 42px; border: 1px solid #d1d5db; border-radius: 10px; background: #ffffff; color: #374151; font-size: 13px; font-weight: bold; cursor: pointer; }
-    .card { background: #ffffff; border: 1px solid #d1d5db; border-radius: 12px; padding: 14px; margin-bottom: 10px; }
-    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
-    .card-client { font-size: 12px; color: #4b5563; font-weight: bold; }
-    .card-title { font-size: 15px; font-weight: bold; color: #111827; margin: 2px 0 6px; line-height: 1.35; }
-    .card-meta { font-size: 12px; color: #4b5563; line-height: 1.5; }
-    .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; white-space: nowrap; }
-    .b-gray { background: #e5e7eb; color: #374151; }
-    .b-blue { background: #dbeafe; color: #1e40af; }
-    .b-green { background: #dcfce7; color: #166534; }
-    .b-yellow { background: #fef3c7; color: #92400e; }
-    .b-red { background: #fee2e2; color: #991b1b; }
-    .action-row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-    .btn-ok { background: #15803d; color: #fff; border: none; border-radius: 6px; padding: 7px 12px; font-size: 12px; font-weight: bold; cursor: pointer; }
-    .btn-no { background: #b91c1c; color: #fff; border: none; border-radius: 6px; padding: 7px 12px; font-size: 12px; font-weight: bold; cursor: pointer; }
-    .btn-edit { background: #4b5563; color: #fff; border: none; border-radius: 6px; padding: 7px 12px; font-size: 12px; font-weight: bold; cursor: pointer; }
-    .cal-filter-box { background: #ffffff; border: 1px solid #d1d5db; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
-    .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-    .cal-chip { padding: 6px 11px; border-radius: 20px; font-size: 12px; font-weight: bold; border: 1.5px solid #d1d5db; background: #f9fafb; color: #6b7280; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
-    .cal-chip.on-sch { background: #dbeafe; border-color: #3b82f6; color: #1e40af; }
-    .cal-chip.on-lv { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
-    .date-range-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-    .date-range-row input[type="date"] { flex: 1; min-width: 125px; height: 36px; padding: 0 8px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 12px; background: #fff; }
-    .btn-reset { height: 36px; padding: 0 10px; border: 1px solid #d1d5db; border-radius: 8px; background: #f3f4f6; color: #374151; font-size: 12px; font-weight: bold; cursor: pointer; }
-    .cal-wrap { background: #ffffff; border: 1px solid #d1d5db; border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
-    .cal-header { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #e5e7eb; border-bottom: 1px solid #d1d5db; }
-    .cal-month-title { font-size: 16px; font-weight: bold; color: #111827; }
-    .cal-nav-group { display: flex; gap: 4px; }
-    .cal-nav-btn { height: 32px; padding: 0 10px; border: 1px solid #9ca3af; border-radius: 6px; background: #ffffff; color: #111827; font-size: 12px; font-weight: bold; cursor: pointer; }
-    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-    .cal-dow { text-align: center; font-size: 11px; font-weight: bold; padding: 6px 0; background: #f9fafb; border-bottom: 1px solid #e5e7eb; color: #374151; }
-    .cal-dow.sun { color: #dc2626; }
-    .cal-dow.sat { color: #2563eb; }
-    .cal-cell { min-height: 76px; border-right: 1px solid #f3f4f6; border-bottom: 1px solid #e5e7eb; padding: 3px 2px; cursor: pointer; background: #ffffff; overflow: hidden; }
-    .cal-cell:nth-child(7n) { border-right: none; }
-    .cal-cell.other-month { background: #f9fafb; opacity: 0.45; }
-    .cal-cell.out-range { opacity: 0.3; }
-    .cal-cell.selected { background: #eff6ff; box-shadow: inset 0 0 0 2px #374151; }
-    .cal-day-num { font-size: 11px; font-weight: bold; margin-bottom: 2px; padding: 0 3px; display: flex; justify-content: space-between; align-items: center; }
-    .cal-day-num.sun { color: #dc2626; }
-    .cal-day-num.sat { color: #2563eb; }
-    .today-dot { background: #374151; color: #ffffff; border-radius: 10px; padding: 1px 5px; font-size: 10px; }
-    .ev-pill { font-size: 10px; line-height: 1.25; padding: 1px 3px; margin-bottom: 2px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-    .ev-sch { background: #dbeafe; color: #1e40af; }
-    .ev-lv { background: #fef3c7; color: #92400e; }
-    .ev-more { font-size: 9.5px; color: #4b5563; font-weight: bold; padding-left: 2px; }
-    .chat-box { display: flex; flex-direction: column; height: calc(100dvh - 134px); background: #bacee0; border-radius: 12px; overflow: hidden; border: 1px solid #cbd5e1; }
-    .chat-header-info { background: rgba(30, 41, 59, 0.85); color: #f8fafc; padding: 8px 12px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
-    .chat-messages { flex: 1; overflow-y: auto; padding: 12px 10px; display: flex; flex-direction: column; gap: 10px; }
-    .chat-row { display: flex; flex-direction: column; max-width: 84%; }
-    .chat-row.other { align-self: flex-start; align-items: flex-start; }
-    .chat-row.mine { align-self: flex-end; align-items: flex-end; }
-    .chat-sender { font-size: 11.5px; font-weight: bold; color: #1e293b; margin-bottom: 4px; padding: 0 4px; }
-    .chat-bubble-wrap { display: flex; align-items: flex-end; gap: 5px; }
-    .chat-row.mine .chat-bubble-wrap { flex-direction: row-reverse; }
-    .chat-bubble { padding: 10px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.45; word-break: break-word; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
-    .chat-row.other .chat-bubble { background: #ffffff; color: #111827; border-top-left-radius: 3px; }
-    .chat-row.mine .chat-bubble { background: #fee500; color: #111827; border-top-right-radius: 3px; }
-    .chat-meta-tag { font-size: 11.5px; color: #334155; font-weight: bold; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid rgba(0,0,0,0.08); }
-    .chat-text { white-space: pre-wrap; }
-    .chat-date { font-size: 10px; color: #334155; white-space: nowrap; flex-shrink: 0; }
-    .chat-composer { position: relative; background: #ffffff; padding: 8px 10px; border-top: 1px solid #d1d5db; display: flex; flex-direction: column; gap: 6px; }
-    .chat-proj-wrap { position: relative; width: 100%; }
-    .chat-proj-input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #f8fafc; }
-    .chat-suggest-up { display: none; position: absolute; bottom: 40px; left: 0; right: 0; z-index: 50; max-height: 170px; overflow-y: auto; background: #ffffff; border: 1px solid #9ca3af; border-radius: 8px; box-shadow: 0 -4px 14px rgba(0,0,0,0.15); }
-    .chat-send-row { display: flex; gap: 6px; align-items: center; }
-    .chat-msg-input { flex: 1; height: 40px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 20px; font-size: 14px; background: #ffffff; }
-    .chat-send-btn { height: 40px; padding: 0 16px; border: none; border-radius: 20px; background: #374151; color: #ffffff; font-size: 13px; font-weight: bold; cursor: pointer; white-space: nowrap; }
-    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 64px; z-index: 40; background: #ffffff; border-top: 1px solid #d1d5db; display: grid; grid-template-columns: repeat(6, 1fr); }
-    .nav-btn { border: none; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10.5px; color: #6b7280; font-weight: bold; cursor: pointer; padding: 4px 1px; }
-    .nav-btn.active { color: #111827; background: #f3f4f6; }
-    .nav-icon { font-size: 17px; line-height: 1; }
-    .modal-bg { display: none; position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.5); align-items: flex-end; justify-content: center; }
-    .modal-bg.open { display: flex; }
-    .modal-sheet { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: #ffffff; border-radius: 16px 16px 0 0; padding: 20px 16px 28px; }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #e5e7eb; }
-    .modal-head h3 { margin: 0; font-size: 16px; }
-    .fg { margin-bottom: 12px; }
-    .fg label { display: block; font-size: 12px; font-weight: bold; color: #374151; margin-bottom: 4px; }
-    .fg input, .fg select, .fg textarea { width: 100%; padding: 9px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; background: #fff; font-family: inherit; }
-    .fg input:disabled, .fg select:disabled { background: #f3f4f6; color: #6b7280; }
-    .chk-row { display: flex; gap: 16px; align-items: center; margin-top: 6px; }
-    .chk-row label { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: bold; }
-    .chk-row input[type="checkbox"] { width: 18px; height: 18px; }
-    .suggest-list { border: 1px solid #d1d5db; border-radius: 8px; max-height: 150px; overflow-y: auto; margin-top: 4px; background: #fff; display: none; }
-    .suggest-item { padding: 8px 10px; font-size: 13px; border-bottom: 1px solid #f3f4f6; cursor: pointer; }
-    .suggest-item:hover { background: #f3f4f6; }
-    .err-msg { color: #b91c1c; font-size: 12px; font-weight: bold; margin-top: 8px; line-height: 1.4; }
-    .confirm-bg { display: none; position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; padding: 20px; }
-    .confirm-bg.open { display: flex; }
-    .confirm-box { width: 100%; max-width: 320px; background: #ffffff; border-radius: 14px; padding: 20px 16px; text-align: center; box-shadow: 0 10px 28px rgba(0,0,0,0.2); }
-    .confirm-msg { font-size: 14px; font-weight: bold; color: #111827; margin-bottom: 16px; line-height: 1.5; }
-    .confirm-btns { display: flex; gap: 8px; }
-    .confirm-btns button { flex: 1; height: 40px; border: none; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; }
-    .toast { display: none; position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 90; background: #1f2937; color: #ffffff; padding: 10px 16px; border-radius: 20px; font-size: 13px; font-weight: bold; box-shadow: 0 4px 14px rgba(0,0,0,0.2); max-width: 90%; text-align: center; }
-    .toast.err { background: #b91c1c; }
-    .toast.show { display: block; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#374151">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="기광 인트라넷">
+<title>기광엔지니어링 사내 인트라넷</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif; background: #f3f4f6; color: #111827; padding-bottom: 76px; }
+  .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: #e5e7eb; }
+  .login-card { width: 100%; max-width: 380px; background: #ffffff; border-radius: 16px; padding: 28px 22px; box-shadow: 0 8px 24px rgba(0,0,0,0.08); text-align: center; }
+  .login-card h1 { margin: 0 0 6px; font-size: 20px; color: #1f2937; }
+  .login-card p { margin: 0 0 20px; font-size: 13px; color: #4b5563; }
+  .pin-input { width: 100%; height: 48px; font-size: 20px; text-align: center; letter-spacing: 6px; border: 2px solid #9ca3af; border-radius: 10px; outline: none; margin-bottom: 12px; }
+  .pin-input:focus { border-color: #374151; }
+  .topbar { position: sticky; top: 0; z-index: 30; background: #374151; color: #ffffff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .topbar-title { font-size: 16px; font-weight: bold; }
+  .topbar-user { font-size: 12px; color: #e5e7eb; margin-top: 2px; }
+  .btn-sm { background: #4b5563; color: #fff; border: none; border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .content { padding: 12px; max-width: 760px; margin: 0 auto; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .toolbar input, .toolbar select { flex: 1; min-width: 110px; height: 40px; padding: 0 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; background: #fff; }
+  .btn-primary { height: 40px; padding: 0 14px; border: none; border-radius: 8px; background: #374151; color: #fff; font-size: 13px; font-weight: bold; cursor: pointer; }
+  .btn-primary:disabled { background: #9ca3af; cursor: not-allowed; }
+  .btn-more { width: 100%; height: 42px; border: 1px solid #d1d5db; border-radius: 10px; background: #ffffff; color: #374151; font-size: 13px; font-weight: bold; cursor: pointer; }
+  .card { background: #ffffff; border: 1px solid #d1d5db; border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+  .card.row-red { background: #FECACA; border-color: #f87171; color: #111827; }
+  .card.row-gray { background: #E5E7EB; border-color: #9ca3af; color: #111827; }
+  .card.row-yellow { background: #FEF08A; border-color: #eab308; color: #111827; }
+  .card.row-red .card-client, .card.row-red .card-title, .card.row-red .card-meta,
+  .card.row-gray .card-client, .card.row-gray .card-title, .card.row-gray .card-meta,
+  .card.row-yellow .card-client, .card.row-yellow .card-title, .card.row-yellow .card-meta { color: #111827; }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+  .card-client { font-size: 12px; color: #4b5563; font-weight: bold; }
+  .card-title { font-size: 15px; font-weight: bold; color: #111827; margin: 2px 0 6px; line-height: 1.35; }
+  .card-meta { font-size: 12px; color: #4b5563; line-height: 1.5; }
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; white-space: nowrap; }
+  .b-gray { background: #e5e7eb; color: #374151; }
+  .b-blue { background: #dbeafe; color: #1e40af; }
+  .b-green { background: #dcfce7; color: #166534; }
+  .b-yellow { background: #fef3c7; color: #92400e; }
+  .b-red { background: #fee2e2; color: #991b1b; }
+  .action-row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .btn-ok { background: #15803d; color: #fff; border: none; border-radius: 6px; padding: 7px 12px; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .btn-no { background: #b91c1c; color: #fff; border: none; border-radius: 6px; padding: 7px 12px; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .btn-edit { background: #4b5563; color: #fff; border: none; border-radius: 6px; padding: 7px 12px; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .cal-filter-box { background: #ffffff; border: 1px solid #d1d5db; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .cal-chip { padding: 6px 11px; border-radius: 20px; font-size: 12px; font-weight: bold; border: 1.5px solid #d1d5db; background: #f9fafb; color: #6b7280; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+  .cal-chip.on-sch { background: #dbeafe; border-color: #3b82f6; color: #1e40af; }
+  .cal-chip.on-lv { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+  .date-range-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .date-range-row input[type="date"] { flex: 1; min-width: 125px; height: 36px; padding: 0 8px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 12px; background: #fff; }
+  .btn-reset { height: 36px; padding: 0 10px; border: 1px solid #d1d5db; border-radius: 8px; background: #f3f4f6; color: #374151; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .cal-wrap { background: #ffffff; border: 1px solid #d1d5db; border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
+  .cal-header { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #e5e7eb; border-bottom: 1px solid #d1d5db; }
+  .cal-month-title { font-size: 16px; font-weight: bold; color: #111827; }
+  .cal-nav-group { display: flex; gap: 4px; }
+  .cal-nav-btn { height: 32px; padding: 0 10px; border: 1px solid #9ca3af; border-radius: 6px; background: #ffffff; color: #111827; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .cal-dow { text-align: center; font-size: 11px; font-weight: bold; padding: 6px 0; background: #f9fafb; border-bottom: 1px solid #e5e7eb; color: #374151; }
+  .cal-dow.sun { color: #dc2626; }
+  .cal-dow.sat { color: #2563eb; }
+  .cal-cell { min-height: 76px; border-right: 1px solid #f3f4f6; border-bottom: 1px solid #e5e7eb; padding: 3px 2px; cursor: pointer; background: #ffffff; overflow: hidden; }
+  .cal-cell:nth-child(7n) { border-right: none; }
+  .cal-cell.other-month { background: #f9fafb; opacity: 0.45; }
+  .cal-cell.out-range { opacity: 0.3; }
+  .cal-cell.selected { background: #eff6ff; box-shadow: inset 0 0 0 2px #374151; }
+  .cal-day-num { font-size: 11px; font-weight: bold; margin-bottom: 2px; padding: 0 3px; display: flex; justify-content: space-between; align-items: center; }
+  .cal-day-num.sun { color: #dc2626; }
+  .cal-day-num.sat { color: #2563eb; }
+  .today-dot { background: #374151; color: #ffffff; border-radius: 10px; padding: 1px 5px; font-size: 10px; }
+  .ev-pill { font-size: 10px; line-height: 1.25; padding: 1px 3px; margin-bottom: 2px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .ev-sch { background: #dbeafe; color: #1e40af; }
+  .ev-lv { background: #fef3c7; color: #92400e; }
+  .ev-more { font-size: 9.5px; color: #4b5563; font-weight: bold; padding-left: 2px; }
+  .chat-box { display: flex; flex-direction: column; height: calc(100dvh - 134px); background: #bacee0; border-radius: 12px; overflow: hidden; border: 1px solid #cbd5e1; }
+  .chat-header-info { background: rgba(30, 41, 59, 0.85); color: #f8fafc; padding: 8px 12px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+  .chat-search-bar { background: #ffffff; padding: 8px 10px; border-bottom: 1px solid #cbd5e1; display: flex; gap: 6px; align-items: center; }
+  .chat-search-input { flex: 1; height: 34px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #f8fafc; outline: none; }
+  .chat-search-input:focus { border-color: #374151; background: #ffffff; }
+  .chat-search-clear { height: 34px; padding: 0 10px; border: 1px solid #d1d5db; border-radius: 8px; background: #f3f4f6; color: #374151; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+  .chat-messages { flex: 1; overflow-y: auto; padding: 12px 10px; display: flex; flex-direction: column; gap: 10px; }
+  .chat-row { display: flex; flex-direction: column; max-width: 84%; }
+  .chat-row.other { align-self: flex-start; align-items: flex-start; }
+  .chat-row.mine { align-self: flex-end; align-items: flex-end; }
+  .chat-sender { font-size: 11.5px; font-weight: bold; color: #1e293b; margin-bottom: 4px; padding: 0 4px; }
+  .chat-bubble-wrap { display: flex; align-items: flex-end; gap: 5px; }
+  .chat-row.mine .chat-bubble-wrap { flex-direction: row-reverse; }
+  .chat-bubble { padding: 10px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.45; word-break: break-word; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+  .chat-row.other .chat-bubble { background: #ffffff; color: #111827; border-top-left-radius: 3px; }
+  .chat-row.mine .chat-bubble { background: #fee500; color: #111827; border-top-right-radius: 3px; }
+  .chat-meta-tag { font-size: 11.5px; color: #334155; font-weight: bold; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid rgba(0,0,0,0.08); }
+  .chat-text { white-space: pre-wrap; }
+  .chat-date { font-size: 10px; color: #334155; white-space: nowrap; flex-shrink: 0; }
+  .chat-composer { position: relative; background: #ffffff; padding: 8px 10px; border-top: 1px solid #d1d5db; display: flex; flex-direction: column; gap: 6px; }
+  .chat-proj-wrap { position: relative; width: 100%; }
+  .chat-proj-input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #f8fafc; }
+  .chat-suggest-up { display: none; position: absolute; bottom: 40px; left: 0; right: 0; z-index: 50; max-height: 170px; overflow-y: auto; background: #ffffff; border: 1px solid #9ca3af; border-radius: 8px; box-shadow: 0 -4px 14px rgba(0,0,0,0.15); }
+  .chat-send-row { display: flex; gap: 6px; align-items: center; }
+  .chat-msg-input { flex: 1; height: 40px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 20px; font-size: 14px; background: #ffffff; }
+  .chat-send-btn { height: 40px; padding: 0 16px; border: none; border-radius: 20px; background: #374151; color: #ffffff; font-size: 13px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+  .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 64px; z-index: 40; background: #ffffff; border-top: 1px solid #d1d5db; display: grid; grid-template-columns: repeat(6, 1fr); }
+  .nav-btn { border: none; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10.5px; color: #6b7280; font-weight: bold; cursor: pointer; padding: 4px 1px; }
+  .nav-btn.active { color: #111827; background: #f3f4f6; }
+  .nav-icon { font-size: 17px; line-height: 1; }
+  .modal-bg { display: none; position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.5); align-items: flex-end; justify-content: center; }
+  .modal-bg.open { display: flex; }
+  .modal-sheet { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: #ffffff; border-radius: 16px 16px 0 0; padding: 20px 16px 28px; }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #e5e7eb; }
+  .modal-head h3 { margin: 0; font-size: 16px; }
+  .fg { margin-bottom: 12px; }
+  .fg label { display: block; font-size: 12px; font-weight: bold; color: #374151; margin-bottom: 4px; }
+  .fg input, .fg select, .fg textarea { width: 100%; padding: 9px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; background: #fff; font-family: inherit; }
+  .fg input:disabled, .fg select:disabled { background: #f3f4f6; color: #6b7280; }
+  .chk-row { display: flex; gap: 16px; align-items: center; margin-top: 6px; }
+  .chk-row label { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: bold; }
+  .chk-row input[type="checkbox"] { width: 18px; height: 18px; }
+  .suggest-list { border: 1px solid #d1d5db; border-radius: 8px; max-height: 150px; overflow-y: auto; margin-top: 4px; background: #fff; display: none; }
+  .suggest-item { padding: 8px 10px; font-size: 13px; border-bottom: 1px solid #f3f4f6; cursor: pointer; }
+  .suggest-item:hover { background: #f3f4f6; }
+  .err-msg { color: #b91c1c; font-size: 12px; font-weight: bold; margin-top: 8px; line-height: 1.4; }
+  .confirm-bg { display: none; position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; padding: 20px; }
+  .confirm-bg.open { display: flex; }
+  .confirm-box { width: 100%; max-width: 320px; background: #ffffff; border-radius: 14px; padding: 20px 16px; text-align: center; box-shadow: 0 10px 28px rgba(0,0,0,0.2); }
+  .confirm-msg { font-size: 14px; font-weight: bold; color: #111827; margin-bottom: 16px; line-height: 1.5; }
+  .confirm-btns { display: flex; gap: 8px; }
+  .confirm-btns button { flex: 1; height: 40px; border: none; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; }
+  .toast { display: none; position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 90; background: #1f2937; color: #ffffff; padding: 10px 16px; border-radius: 20px; font-size: 13px; font-weight: bold; box-shadow: 0 4px 14px rgba(0,0,0,0.2); max-width: 90%; text-align: center; }
+  .toast.err { background: #b91c1c; }
+  .toast.show { display: block; }
+</style>
 </head>
 <body>
   <div id="loginView" class="login-wrap">
@@ -136,7 +146,6 @@
       <div id="loginErr" class="err-msg"></div>
     </div>
   </div>
-
   <div id="appView" style="display:none;">
     <div class="topbar">
       <div>
@@ -158,11 +167,9 @@
       <button class="nav-btn" id="nav-notice" onclick="setTab('notice')"><span class="nav-icon">📢</span><span>공지/조직</span></button>
     </div>
   </div>
-
   <div id="modalBg" class="modal-bg" onclick="if(event.target===this) closeModal()">
     <div id="modalSheet" class="modal-sheet"></div>
   </div>
-
   <div id="confirmBg" class="confirm-bg">
     <div class="confirm-box">
       <div id="confirmMsg" class="confirm-msg"></div>
@@ -172,1197 +179,1142 @@
       </div>
     </div>
   </div>
-
   <div id="toastBox" class="toast"></div>
-
 <script>
-  const SUPABASE_URL = 'https://yuvoldqfdhaywhvcyyvi.supabase.co';
-  const SUPABASE_ANON_KEY = 'sb_publishable_2FIDxSD-76H2JUzyfhxcyA_aZGhxG-5';
+const SUPABASE_URL = 'https://yuvoldqfdhaywhvcyyvi.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_2FIDxSD-76H2JUzyfhxcyA_aZGhxG-5';
+(function initPwa() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(function() {});
+  }
+})();
+function sbFetch(path, options) {
+  const baseUrl = String(SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const anonKey = String(SUPABASE_ANON_KEY || '').trim();
 
-  (function initPwa() {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(function() {});
+  if (!baseUrl || baseUrl.indexOf('.supabase.co') === -1 || !anonKey || anonKey.indexOf('여기에_') !== -1) {
+    return Promise.reject(new Error('SUPABASE_URL 또는 SUPABASE_ANON_KEY 설정을 확인해 주세요.'));
+  }
+  const opts = options || {};
+  const headers = Object.assign({ 'apikey': anonKey, 'Authorization': 'Bearer ' + anonKey, 'Content-Type': 'application/json' }, opts.headers || {});
+  return fetch(baseUrl + '/rest/v1/' + path, {
+    method: opts.method || 'GET', headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined
+  }).then(async function(res) {
+    if (!res.ok) {
+      let errText = '';
+      try { const errJson = await res.json(); errText = errJson.message || errJson.hint || JSON.stringify(errJson); }
+      catch (e) { errText = await res.text(); }
+      throw new Error(errText || ('HTTP ' + res.status));
     }
-  })();
-
-  function sbFetch(path, options) {
-    const baseUrl = String(SUPABASE_URL || '').trim().replace(/\/+$/, '');
-    const anonKey = String(SUPABASE_ANON_KEY || '').trim();
-    if (!baseUrl || baseUrl.indexOf('.supabase.co') === -1 || !anonKey || anonKey.indexOf('여기에_') !== -1) {
-      return Promise.reject(new Error('SUPABASE_URL 또는 SUPABASE_ANON_KEY 설정을 확인해 주세요.'));
-    }
-    const opts = options || {};
-    const headers = Object.assign({
-      'apikey': anonKey,
-      'Authorization': 'Bearer ' + anonKey,
-      'Content-Type': 'application/json'
-    }, opts.headers || {});
-    return fetch(baseUrl + '/rest/v1/' + path, {
-      method: opts.method || 'GET',
-      headers: headers,
-      body: opts.body ? JSON.stringify(opts.body) : undefined
-    }).then(async function(res) {
-      if (!res.ok) {
-        let errText = '';
-        try {
-          const errJson = await res.json();
-          errText = errJson.message || errJson.hint || JSON.stringify(errJson);
-        } catch (e) {
-          errText = await res.text();
-        }
-        throw new Error(errText || ('HTTP ' + res.status));
-      }
-      if (res.status === 204) return null;
-      const text = await res.text();
-      return text ? JSON.parse(text) : null;
-    });
-  }
-
-  function fetchAllTable(pathBase) {
-    const pageSize = 1000;
-    let all = [];
-    function loadPage(offset) {
-      const sep = pathBase.includes('?') ? '&' : '?';
-      return sbFetch(pathBase + sep + 'limit=' + pageSize + '&offset=' + offset)
-        .then(function(rows) {
-          const list = rows || [];
-          all = all.concat(list);
-          if (list.length === pageSize) return loadPage(offset + pageSize);
-          return all;
-        });
-    }
-    return loadPage(0);
-  }
-
-  function safeStorageGet(key) {
-    try { return localStorage.getItem(key) || ''; } catch (e) {}
-    try { return sessionStorage.getItem(key) || ''; } catch (e) {}
-    return '';
-  }
-  function safeStorageSet(key, val) {
-    try { localStorage.setItem(key, val); return; } catch (e) {}
-    try { sessionStorage.setItem(key, val); } catch (e) {}
-  }
-  function safeStorageRemove(key) {
-    try { localStorage.removeItem(key); } catch (e) {}
-    try { sessionStorage.removeItem(key); } catch (e) {}
-  }
-
-  let savedUserJson = safeStorageGet('kg_sb_user');
-  let currentUser = null;
-  if (savedUserJson) { try { currentUser = JSON.parse(savedUserJson); } catch (e) {} }
-
-  let db = null;
-  let dataLoaded = false;
-  let currentTab = 'schedule';
-  let pageLimit = 100;
-  let selectedOrgIdx = null;
-  let toastTimer = null;
-
-  function showToast(msg, isError) {
-    const box = document.getElementById('toastBox');
-    box.textContent = msg;
-    box.className = 'toast show' + (isError ? ' err' : '');
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { box.className = 'toast'; }, 2800);
-  }
-
-  function showConfirm(msg, onConfirm) {
-    document.getElementById('confirmMsg').textContent = msg;
-    const okBtn = document.getElementById('confirmOkBtn');
-    okBtn.onclick = function() { closeConfirm(); if (onConfirm) onConfirm(); };
-    document.getElementById('confirmBg').classList.add('open');
-  }
-  function closeConfirm() { document.getElementById('confirmBg').classList.remove('open'); }
-
-  function getKstTodayStr() {
-    const now = new Date();
-    const kst = new Date(now.getTime() + (9 * 60 + now.getTimezoneOffset()) * 60000);
-    return `${kst.getFullYear()}-${String(kst.getMonth() + 1).padStart(2, '0')}-${String(kst.getDate()).padStart(2, '0')}`;
-  }
-
-  function getKstMonthsAgoStr(months) {
-    const now = new Date();
-    const kst = new Date(now.getTime() + (9 * 60 + now.getTimezoneOffset()) * 60000);
-    kst.setMonth(kst.getMonth() - months);
-    return `${kst.getFullYear()}-${String(kst.getMonth() + 1).padStart(2, '0')}-${String(kst.getDate()).padStart(2, '0')}`;
-  }
-
-  const todayStrInit = getKstTodayStr();
-  const [initY, initM] = todayStrInit.split('-').map(Number);
-
-  let filterState = {
-    scheduleStatus: '전체', scheduleQuery: '',
-    shareFilter: '미승인', shareQuery: '',
-    leaveType: '전체', leaveStatus: '진행중'
-  };
-
-  let calState = {
-    year: initY, month: initM, selectedDate: todayStrInit,
-    showSchedule: true, showLeave: true,
-    nameQuery: '', startDate: '', endDate: '', listMode: 'day'
-  };
-
-  const ADMINS = ['김명환', '이종택', '유민환', '유창범', '송창길', '최원석', '이준서'];
-  const ELEC_APPROVERS = ['김명환', '유창범', '유민환', '이준서'];
-  const MECH_APPROVERS = ['송창길', '최원석', '김명환', '이준서'];
-  const NOTICE_ADMINS = ['민숙희', '이종택', '김명환', '이준서'];
-  const LEAVE_MANAGERS = ['민숙희', '김명환', '이종택', '유창범', '송창길', '이준서'];
-
-  function getShareWorkTypes(cat) {
-    if (cat === '일정') return ['허가', '실시', '변경', '보완', '현장', '내역', '사업승인', '기본설계', '중간설계', '그외업무', '준공', '단락'];
-    if (cat === '검토') return ['검토', '심의', '현상', '보완'];
-    return ['그외업무'];
-  }
-
-  function updateShareWorkSelect(catId, workId, selectedVal) {
-    const catEl = document.getElementById(catId);
-    const workSel = document.getElementById(workId);
-    if (!catEl || !workSel) return;
-    const list = getShareWorkTypes(catEl.value);
-    const target = selectedVal !== undefined ? selectedVal : workSel.value;
-    workSel.innerHTML = list.map(w => `<option value="${w}">${w}</option>`).join('');
-    workSel.value = list.includes(target) ? target : list[0];
-  }
-
-  function getAuthorDisplayTitle(authorName, fallbackTeam) {
-    const clean = String(authorName || '').trim();
-    if (!clean) return '-';
-    const member = (db && db.orgList ? db.orgList : []).find(o => o.name === clean);
-    if (member) return `${member.team ? member.team + ' ' : ''}${member.name}${member.rank ? ' ' + member.rank : ''}`.trim();
-    return `${fallbackTeam ? fallbackTeam + ' ' : ''}${clean}`.trim();
-  }
-
-  function isSamePerson(mgrVal, fullName) {
-    const m = String(mgrVal || '').trim();
-    const f = String(fullName || '').trim();
-    if (!m || !f) return false;
-    if (m === f) return true;
-    const parts = m.split(/[\/,\s]+/);
-    return parts.some(p => p && p.length >= 2 && (p === f || (f.length >= 3 && f.slice(1) === p)));
-  }
-
-  function setLoginBtnState(loading) {
-    const btn = document.getElementById('loginBtn');
-    if (!btn) return;
-    btn.disabled = loading;
-    btn.textContent = loading ? '로그인 확인 중...' : '로그인';
-  }
-
-  function doLogin() {
-    const entered = String(document.getElementById('pinInput').value || '').trim();
-    document.getElementById('loginErr').textContent = '';
-    if (!entered) {
-      document.getElementById('loginErr').textContent = '결제 PIN 번호를 입력해 주세요.';
-      return;
-    }
-    setLoginBtnState(true);
-    sbFetch('org_members?select=*&status=eq.재직&order=id.asc')
+    if (res.status === 204) return null;
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+  });
+}
+function fetchAllTable(pathBase) {
+  const pageSize = 1000;
+  let all = [];
+  function loadPage(offset) {
+    const sep = pathBase.includes('?') ? '&' : '?';
+    return sbFetch(pathBase + sep + 'limit=' + pageSize + '&offset=' + offset)
       .then(function(rows) {
-        const found = (rows || []).find(function(r) {
-          const p = String(r.pin || '').trim();
-          return p !== '' && p === entered;
-        });
-        if (!found) {
-          setLoginBtnState(false);
-          document.getElementById('loginErr').textContent = '일치하는 재직자 결제 PIN 번호가 없습니다.';
-          return;
-        }
-        currentUser = {
-          name: String(found.name || '').trim(),
-          rank: String(found.rank || '').trim(),
-          team: String(found.team || '').trim(),
-          dept: String(found.dept || '').trim()
-        };
-        safeStorageSet('kg_sb_user', JSON.stringify(currentUser));
-        setLoginBtnState(false);
-        initShellWithOrg(rows);
-        refreshData(false);
-      })
-      .catch(function(err) {
-        setLoginBtnState(false);
-        document.getElementById('loginErr').textContent = err.message;
+        const list = rows || [];
+        all = all.concat(list);
+        if (list.length === pageSize) return loadPage(offset + pageSize);
+        return all;
       });
   }
-
-  function initShellWithOrg(orgRows) {
-    const elecTeam = [], mechTeam = [];
-    const orgList = (orgRows || []).map(function(r) {
-      const name = String(r.name || '').trim();
-      const team = String(r.team || '').trim();
-      if (team === '전기팀' && name) elecTeam.push(name);
-      if (team === '기계팀' && name) mechTeam.push(name);
-      return {
-        dept: r.dept || '', team: team, name: name, rank: r.rank || '',
-        approver1: r.approver1 || '', phone: r.phone || '', directPhone: r.direct_phone || '',
-        joinDate: r.join_date || '', totalLeave: r.total_leave || '', remainLeave: r.remain_leave || ''
-      };
-    });
-    db = Object.assign({
-      scheduleList: [], projectsList: [], projectNames: [],
-      shareList: [], leaveList: [], noticeList: []
-    }, db || {}, { user: currentUser, elecTeam: elecTeam, mechTeam: mechTeam, orgList: orgList });
-
-    document.getElementById('loginView').style.display = 'none';
-    document.getElementById('appView').style.display = 'block';
-    document.getElementById('userInfo').textContent = `${currentUser.name} ${currentUser.rank} (${currentUser.team})`;
-    render();
-  }
-
-  function doLogout(errMsg) {
-    currentUser = null; db = null; dataLoaded = false;
-    safeStorageRemove('kg_sb_user');
-    setLoginBtnState(false);
-    document.getElementById('appView').style.display = 'none';
-    document.getElementById('loginView').style.display = 'flex';
-    document.getElementById('pinInput').value = '';
-    if (errMsg) document.getElementById('loginErr').textContent = errMsg;
-  }
-
-  function refreshData(silent) {
-    if (!currentUser) return;
-    const cutoff1Y = getKstMonthsAgoStr(12);
-
-    Promise.all([
-      sbFetch('org_members?select=*&status=eq.재직&order=id.asc'),
-      fetchAllTable('schedules?select=*&and=(or(is_deleted.is.null,is_deleted.eq.false),or(receipt_date.gte.' + cutoff1Y + ',status.eq.진행))&order=receipt_date.desc,id.desc'),
-      fetchAllTable('work_shares?select=*&and=(or(is_deleted.is.null,is_deleted.eq.false),or(receipt_date.gte.' + cutoff1Y + ',progress.eq.대기))&order=receipt_date.desc,id.desc'),
-      fetchAllTable('leave_requests?select=*&and=(or(is_deleted.is.null,is_deleted.eq.false),or(request_date.gte.' + cutoff1Y + ',final_status.eq.결재대기,final_status.eq.결재진행중))&order=id.desc'),
-      sbFetch('notices?select=*&order=pinned.desc,id.desc&limit=100'),
-      fetchAllTable('projects?select=project_name,client,structure&order=id.desc')
-    ])
-    .then(function([orgRows, schRows, shareRows, leaveRows, noticeRows, projRows]) {
-      if (!currentUser) return;
-      if (!db) { initShellWithOrg(orgRows); }
-      else {
-        const elecTeam = [], mechTeam = [];
-        db.orgList = (orgRows || []).map(function(r) {
-          const name = String(r.name || '').trim();
-          const team = String(r.team || '').trim();
-          if (team === '전기팀' && name) elecTeam.push(name);
-          if (team === '기계팀' && name) mechTeam.push(name);
-          return {
-            dept: r.dept || '', team: team, name: name, rank: r.rank || '',
-            approver1: r.approver1 || '', phone: r.phone || '', directPhone: r.direct_phone || '',
-            joinDate: r.join_date || '', totalLeave: r.total_leave || '', remainLeave: r.remain_leave || ''
-          };
-        });
-        db.elecTeam = elecTeam;
-        db.mechTeam = mechTeam;
+  return loadPage(0);
+}
+function safeStorageGet(key) {
+  try { return localStorage.getItem(key) || ''; } catch (e) {}
+  try { return sessionStorage.getItem(key) || ''; } catch (e) {}
+  return '';
+}
+function safeStorageSet(key, val) {
+  try { localStorage.setItem(key, val); return; } catch (e) {}
+  try { sessionStorage.setItem(key, val); catch (e) {} } catch (e) {}
+}
+function safeStorageRemove(key) {
+  try { localStorage.removeItem(key); } catch (e) {}
+  try { sessionStorage.removeItem(key); } catch (e) {}
+}
+let savedUserJson = safeStorageGet('kg_sb_user');
+let currentUser = null;
+if (savedUserJson) { try { currentUser = JSON.parse(savedUserJson); } catch (e) {} }
+let db = null;
+let dataLoaded = false;
+let currentTab = 'schedule';
+let pageLimit = 100;
+let selectedOrgIdx = null;
+let toastTimer = null;
+function showToast(msg, isError) {
+  const box = document.getElementById('toastBox');
+  box.textContent = msg;
+  box.className = 'toast show' + (isError ? ' err' : '');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.className = 'toast'; }, 2800);
+}
+function showConfirm(msg, onConfirm) {
+  document.getElementById('confirmMsg').textContent = msg;
+  const okBtn = document.getElementById('confirmOkBtn');
+  okBtn.onclick = function() { closeConfirm(); if (onConfirm) onConfirm(); };
+  document.getElementById('confirmBg').classList.add('open');
+}
+function closeConfirm() { document.getElementById('confirmBg').classList.remove('open'); }
+function getKstTodayStr() {
+  const now = new Date();
+  const kst = new Date(now.getTime() + (9 * 60 + now.getTimezoneOffset()) * 60000);
+  return `${kst.getFullYear()}-${String(kst.getMonth() + 1).padStart(2, '0')}-${String(kst.getDate()).padStart(2, '0')}`;
+}
+function getKstMonthsAgoStr(months) {
+  const now = new Date();
+  const kst = new Date(now.getTime() + (9 * 60 + now.getTimezoneOffset()) * 60000);
+  kst.setMonth(kst.getMonth() - months);
+  return `${kst.getFullYear()}-${String(kst.getMonth() + 1).padStart(2, '0')}-${String(kst.getDate()).padStart(2, '0')}`;
+}
+const todayStrInit = getKstTodayStr();
+const [initY, initM] = todayStrInit.split('-').map(Number);
+let filterState = { scheduleStatus: '전체', scheduleQuery: '', shareFilter: '미승인', shareQuery: '', chatQuery: '', leaveType: '전체', leaveStatus: '진행중' };
+let calState = { year: initY, month: initM, selectedDate: todayStrInit, showSchedule: true, showLeave: true, nameQuery: '', startDate: '', endDate: '', listMode: 'day' };
+const ADMINS = ['김명환', '이종택', '유민환', '유창범', '송창길', '최원석', '이준서'];
+const ELEC_APPROVERS = ['김명환', '유창범', '유민환', '이준서'];
+const MECH_APPROVERS = ['송창길', '최원석', '김명환', '이준서'];
+const NOTICE_ADMINS = ['민숙희', '이종택', '김명환', '이준서'];
+const LEAVE_MANAGERS = ['민숙희', '김명환', '이종택', '유창범', '송창길', '이준서'];
+function getShareWorkTypes(cat) {
+  if (cat === '일정') return ['허가', '실시', '변경', '보완', '현장', '내역', '사업승인', '기본설계', '중간설계', '그외업무', '준공', '단락'];
+  if (cat === '검토') return ['검토', '심의', '현상', '보완'];
+  return ['그외업무'];
+}
+function updateShareWorkSelect(catId, workId, selectedVal) {
+  const catEl = document.getElementById(catId);
+  const workSel = document.getElementById(workId);
+  if (!catEl || !workSel) return;
+  const list = getShareWorkTypes(catEl.value);
+  const target = selectedVal !== undefined ? selectedVal : workSel.value;
+  workSel.innerHTML = list.map(w => `<option value="${w}">${w}</option>`).join('');
+  workSel.value = list.includes(target) ? target : list[0];
+}
+function getAuthorDisplayTitle(authorName, fallbackTeam) {
+  const clean = String(authorName || '').trim();
+  if (!clean) return '-';
+  const member = (db && db.orgList ? db.orgList : []).find(o => o.name === clean);
+  if (member) return `${member.team ? member.team + ' ' : ''}${member.name}${member.rank ? ' ' + member.rank : ''}`.trim();
+  return `${fallbackTeam ? fallbackTeam + ' ' : ''}${clean}`.trim();
+}
+function isSamePerson(mgrVal, fullName) {
+  const m = String(mgrVal || '').trim();
+  const f = String(fullName || '').trim();
+  if (!m || !f) return false;
+  if (m === f) return true;
+  const parts = m.split(/[\/,\s]+/);
+  return parts.some(p => p && p.length >= 2 && (p === f || (f.length >= 3 && f.slice(1) === p)));
+}
+function getScheduleRowClass(it) {
+  const oneDone = (!!it.elecDone !== !!it.mechDone);
+  if (oneDone) return 'row-red';
+  if (it.status === '보류' || it.status === '취소') return 'row-gray';
+  if (it.status === '완료') return 'row-yellow';
+  return '';
+}
+function setLoginBtnState(loading) {
+  const btn = document.getElementById('loginBtn');
+  if (!btn) return;
+  btn.disabled = loading;
+  btn.textContent = loading ? '로그인 확인 중...' : '로그인';
+}
+function doLogin() {
+  const entered = String(document.getElementById('pinInput').value || '').trim();
+  document.getElementById('loginErr').textContent = '';
+  if (!entered) { document.getElementById('loginErr').textContent = '결제 PIN 번호를 입력해 주세요.'; return; }
+  setLoginBtnState(true);
+  sbFetch('org_members?select=*&status=eq.재직&order=id.asc')
+    .then(function(rows) {
+      const found = (rows || []).find(function(r) {
+        const p = String(r.pin || '').trim();
+        return p !== '' && p === entered;
+      });
+      if (!found) {
+        setLoginBtnState(false);
+        document.getElementById('loginErr').textContent = '일치하는 재직자 결제 PIN 번호가 없습니다.';
+        return;
       }
-
-      db.scheduleList = (schRows || []).map(r => ({
-        id: r.id, receiptDate: r.receipt_date || '', client: r.client || '',
-        project: r.project_name || '', workDesc: r.work_desc || '',
-        deliveryDate: r.delivery_date || '', orderType: r.order_type || '',
-        workType: r.work_type || '', status: r.status || '진행',
-        elecManager: r.elec_manager || '', elecDone: !!r.elec_done,
-        mechManager: r.mech_manager || '', mechDone: !!r.mech_done,
-        remark: r.remark || ''
-      }));
-
-      db.shareList = (shareRows || []).map(r => ({
-        id: r.id, receiptDate: r.receipt_date || '', category: r.category || '',
-        dept: r.dept || '', team: r.team || '', author: r.author || '',
-        client: r.client || '', project: r.project_name || '', content: r.content || '',
-        deliveryDate: r.delivery_date || '', workType: r.work_type || '',
-        elecApproval: r.elec_approval || '대기', mechApproval: r.mech_approval || '대기',
-        progress: r.progress || '대기'
-      }));
-
-      db.leaveList = (leaveRows || []).map(r => ({
-        id: r.id, requestDate: r.request_date || '', requester: r.requester || '',
-        team: r.team || '', dept: r.dept || '', type: r.type || '',
-        startDate: r.start_date || '', endDate: r.end_date || '', reason: r.reason || '',
-        step1: r.step1 || '대기', step2: r.step2 || '대기',
-        step3: r.step3 || '대기', step4: r.step4 || '대기',
-        finalStatus: r.final_status || '결재대기'
-      }));
-
-      db.noticeList = (noticeRows || []).map(r => ({
-        id: r.id, no: r.notice_no || '', type: r.type || '', title: r.title || '',
-        author: r.author || '', date: r.notice_date || '', pinned: !!r.pinned, content: r.content || ''
-      }));
-
-      db.projectsList = projRows || [];
-      const pMap = {}, pNames = [];
-      db.projectsList.forEach(p => {
-        const name = String(p.project_name || '').trim();
-        if (name && !pMap[name]) { pMap[name] = true; pNames.push(name); }
-      });
-      db.projectNames = pNames;
-      dataLoaded = true;
-
-      if (silent && currentTab === 'calendar' && document.getElementById('calDynamicArea')) renderCalendarBody();
-      else if (silent && currentTab === 'chat' && document.getElementById('chatMessages')) renderChatMessagesOnly();
-      else if (silent && document.getElementById('listContainer')) renderListOnly();
-      else render();
+      currentUser = {
+        name: String(found.name || '').trim(),
+        rank: String(found.rank || '').trim(),
+        team: String(found.team || '').trim(),
+        dept: String(found.dept || '').trim()
+      };
+      safeStorageSet('kg_sb_user', JSON.stringify(currentUser));
+      setLoginBtnState(false);
+      initShellWithOrg(rows);
+      refreshData(false);
     })
     .catch(function(err) {
-      if (!db) doLogout(err.message);
-      else showToast('데이터 동기화 오류: ' + err.message, true);
+      setLoginBtnState(false);
+      document.getElementById('loginErr').textContent = err.message;
     });
-  }
-
-  function setTab(tab) {
-    currentTab = tab;
-    pageLimit = 100;
-    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-    document.getElementById('nav-' + tab).classList.add('active');
-    render();
-    window.scrollTo(0, 0);
-  }
-
-  function badgeHtml(text) {
-    if (text === '완료' || text === '승인' || text === '승인완료' || text === '최종보고완료') return `<span class="badge b-green">${text}</span>`;
-    if (text === '진행' || text === '결재진행중') return `<span class="badge b-blue">${text}</span>`;
-    if (text === '반려' || text === '취소') return `<span class="badge b-red">${text}</span>`;
-    if (text === '보류' || text === '대기') return `<span class="badge b-yellow">${text}</span>`;
-    return `<span class="badge b-gray">${text || '-'}</span>`;
-  }
-
-  function esc(str) {
-    return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  }
-
-  function render() {
-    if (!db) return;
-    const root = document.getElementById('mainContent');
-    if (currentTab === 'schedule') {
-      const st = filterState.scheduleStatus;
-      root.innerHTML = `
-        <div class="toolbar">
-          <input type="text" id="liveSearchInput" placeholder="거래처·프로젝트·담당자 검색" value="${esc(filterState.scheduleQuery)}">
-          <select id="liveStatusSelect">
-            <option value="전체" ${st==='전체'?'selected':''}>상태: 전체</option>
-            <option value="진행" ${st==='진행'?'selected':''}>진행</option>
-            <option value="완료" ${st==='완료'?'selected':''}>완료</option>
-            <option value="보류" ${st==='보류'?'selected':''}>보류</option>
-            <option value="취소" ${st==='취소'?'selected':''}>취소</option>
-          </select>
-        </div>
-        <div id="listContainer"></div>
-      `;
-      document.getElementById('liveSearchInput').addEventListener('input', e => { filterState.scheduleQuery = e.target.value; pageLimit = 100; renderListOnly(); });
-      document.getElementById('liveStatusSelect').addEventListener('change', e => { filterState.scheduleStatus = e.target.value; pageLimit = 100; renderListOnly(); });
-      renderListOnly();
-    } else if (currentTab === 'calendar') {
-      renderCalendarShell(root);
-    } else if (currentTab === 'share') {
-      const f = filterState.shareFilter;
-      root.innerHTML = `
-        <div class="toolbar">
-          <input type="text" id="shareSearchInput" placeholder="프로젝트·작성자 검색" value="${esc(filterState.shareQuery)}">
-          <select id="shareFilterSelect">
-            <option value="미승인" ${f==='미승인'?'selected':''}>미승인(전기·기계)</option>
-            <option value="전체" ${f==='전체'?'selected':''}>전체 보기</option>
-            <option value="전기승인" ${f==='전기승인'?'selected':''}>전기결제 승인</option>
-            <option value="기계승인" ${f==='기계승인'?'selected':''}>기계결제 승인</option>
-          </select>
-          <button class="btn-primary" onclick="openShareCreateModal()">+ 등록</button>
-        </div>
-        <div id="listContainer"></div>
-      `;
-      document.getElementById('shareSearchInput').addEventListener('input', e => { filterState.shareQuery = e.target.value; pageLimit = 100; renderListOnly(); });
-      document.getElementById('shareFilterSelect').addEventListener('change', e => { filterState.shareFilter = e.target.value; pageLimit = 100; renderListOnly(); });
-      renderListOnly();
-    } else if (currentTab === 'chat') {
-      renderChatTab(root);
-    } else if (currentTab === 'leave') {
-      renderLeaveTab(root);
-    } else {
-      renderNoticeOrgTab(root);
-    }
-  }
-
-  /* ================= 그외 업무 톡방 ================= */
-  function renderChatTab(root) {
-    root.innerHTML = `
-      <div class="chat-box">
-        <div class="chat-header-info">
-          <span>💬 그외 업무 톡방</span>
-          <span style="font-size:11px; color:#cbd5e1;">최근 1년 대화</span>
-        </div>
-        <div id="chatMessages" class="chat-messages"></div>
-        <div class="chat-composer">
-          <div class="chat-proj-wrap">
-            <input type="text" id="chatProjInput" class="chat-proj-input" placeholder="프로젝트명 검색/선택 (선택사항)" oninput="filterChatProjects(this.value)" onfocus="filterChatProjects(this.value)">
-            <div id="chatProjSuggest" class="chat-suggest-up"></div>
-          </div>
-          <div class="chat-send-row">
-            <input type="text" id="chatMsgInput" class="chat-msg-input" placeholder="전달내용을 입력하세요...">
-            <button type="button" class="chat-send-btn" onclick="submitChatMessage()">전송</button>
-          </div>
-        </div>
-      </div>
-    `;
-    document.getElementById('chatMsgInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitChatMessage(); } });
-    renderChatMessagesOnly();
-  }
-
-  function renderChatMessagesOnly() {
-    const box = document.getElementById('chatMessages');
-    if (!box || !db) return;
-    if (!dataLoaded && db.shareList.length === 0) {
-      box.innerHTML = `<div style="text-align:center; color:#334155; font-size:13px; padding:30px 0;">톡방 대화를 불러오는 중입니다...</div>`;
-      return;
-    }
-    const cutoff = getKstMonthsAgoStr(12);
-    const msgs = (db.shareList || [])
-      .filter(it => it.category === '그외' && (!it.receiptDate || it.receiptDate >= cutoff))
-      .slice()
-      .sort((a, b) => a.receiptDate !== b.receiptDate ? a.receiptDate.localeCompare(b.receiptDate) : a.id - b.id);
-
-    if (msgs.length === 0) {
-      box.innerHTML = `<div style="text-align:center; color:#334155; font-size:13px; padding:30px 0;">최근 1년 내 등록된 '그외' 업무 대화가 없습니다.</div>`;
-      return;
-    }
-    let html = '';
-    msgs.forEach(it => {
-      const isMine = (it.author === db.user.name);
-      html += `
-        <div class="chat-row ${isMine ? 'mine' : 'other'}">
-          <div class="chat-sender">${esc(getAuthorDisplayTitle(it.author, it.team))}</div>
-          <div class="chat-bubble-wrap">
-            <div class="chat-bubble">
-              <div class="chat-meta-tag">거래처: ${esc(it.client || '-')}<br>프로젝트: ${esc(it.project || '-')}</div>
-              <div class="chat-text">${esc(it.content)}</div>
-            </div>
-            <span class="chat-date">${esc(it.receiptDate)}</span>
-          </div>
-        </div>
-      `;
-    });
-    box.innerHTML = html;
-    requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
-  }
-
-  function filterChatProjects(val) {
-    const box = document.getElementById('chatProjSuggest');
-    if (!box) return;
-    const q = (val || '').trim().toLowerCase();
-    const list = db.projectNames || [];
-    const hits = q ? list.filter(p => p.toLowerCase().includes(q)).slice(0, 20) : list.slice(0, 20);
-    if (hits.length === 0) { box.style.display = 'none'; return; }
-    box.innerHTML = hits.map(p => `<div class="suggest-item" onclick="pickChatProject('${esc(p).replace(/'/g,"\\'")}')">${esc(p)}</div>`).join('');
-    box.style.display = 'block';
-  }
-  function pickChatProject(name) {
-    document.getElementById('chatProjInput').value = name;
-    document.getElementById('chatProjSuggest').style.display = 'none';
-  }
-  function findProjectMeta(projectName) {
-    const clean = String(projectName || '').trim();
-    if (!clean || !db || !db.projectsList) return { client: '', structure: '' };
-    const hit = db.projectsList.find(p => String(p.project_name || '').trim() === clean);
-    return hit ? { client: hit.client || '', structure: hit.structure || '' } : { client: '', structure: '' };
-  }
-
-  function submitChatMessage() {
-    const projInput = document.getElementById('chatProjInput');
-    const msgInput = document.getElementById('chatMsgInput');
-    const suggestBox = document.getElementById('chatProjSuggest');
-    if (suggestBox) suggestBox.style.display = 'none';
-    const content = (msgInput ? msgInput.value : '').trim();
-    const project = (projInput ? projInput.value : '').trim();
-    if (!content) { showToast('전달내용을 입력해 주세요.', true); return; }
-    const meta = findProjectMeta(project);
-    const row = {
-      receipt_date: getKstTodayStr(), category: '그외',
-      dept: db.user.dept || '', team: db.user.team || '', author: db.user.name,
-      client: meta.client, project_name: project, content: content,
-      delivery_date: '', work_type: '그외업무',
-      elec_approval: '대기', mech_approval: '대기', progress: '대기', is_deleted: false
+}
+function initShellWithOrg(orgRows) {
+  const elecTeam = [], mechTeam = [];
+  const orgList = (orgRows || []).map(function(r) {
+    const name = String(r.name || '').trim();
+    const team = String(r.team || '').trim();
+    if (team === '전기팀' && name) elecTeam.push(name);
+    if (team === '기계팀' && name) mechTeam.push(name);
+    return {
+      dept: r.dept || '', team: team, name: name, rank: r.rank || '',
+      approver1: r.approver1 || '', phone: r.phone || '', directPhone: r.direct_phone || '',
+      joinDate: r.join_date || '', totalLeave: r.total_leave || '', remainLeave: r.remain_leave || ''
     };
-    if (msgInput) msgInput.value = '';
-    sbFetch('work_shares', { method: 'POST', body: row })
-      .then(() => { showToast('등록되었습니다.'); refreshData(true); })
-      .catch(e => showToast('오류: ' + e.message, true));
-  }
-
-  /* ================= 캘린더 (일정 + 휴가·외근·야근) ================= */
-  function renderCalendarShell(root) {
+  });
+  db = Object.assign({
+    scheduleList: [], projectsList: [], projectNames: [], shareList: [], leaveList: [], noticeList: []
+  }, db || {}, { user: currentUser, elecTeam: elecTeam, mechTeam: mechTeam, orgList: orgList });
+  document.getElementById('loginView').style.display = 'none';
+  document.getElementById('appView').style.display = 'block';
+  document.getElementById('userInfo').textContent = `${currentUser.name} ${currentUser.rank} (${currentUser.team})`;
+  render();
+}
+function doLogout(errMsg) {
+  currentUser = null; db = null; dataLoaded = false;
+  safeStorageRemove('kg_sb_user');
+  setLoginBtnState(false);
+  document.getElementById('appView').style.display = 'none';
+  document.getElementById('loginView').style.display = 'flex';
+  document.getElementById('pinInput').value = '';
+  if (errMsg) document.getElementById('loginErr').textContent = errMsg;
+}
+function refreshData(silent) {
+  if (!currentUser) return;
+  const cutoff1Y = getKstMonthsAgoStr(12);
+  Promise.all([
+    sbFetch('org_members?select=*&status=eq.재직&order=id.asc'),
+    fetchAllTable('schedules?select=*&and=(or(is_deleted.is.null,is_deleted.eq.false),or(receipt_date.gte.' + cutoff1Y + ',status.eq.진행))&order=receipt_date.desc,id.desc'),
+    fetchAllTable('work_shares?select=*&and=(or(is_deleted.is.null,is_deleted.eq.false),or(receipt_date.gte.' + cutoff1Y + ',progress.eq.대기))&order=receipt_date.desc,id.desc'),
+    fetchAllTable('leave_requests?select=*&and=(or(is_deleted.is.null,is_deleted.eq.false),or(request_date.gte.' + cutoff1Y + ',final_status.eq.결재대기,final_status.eq.결재진행중))&order=id.desc'),
+    sbFetch('notices?select=*&order=pinned.desc,id.desc&limit=100'),
+    fetchAllTable('projects?select=project_name,client,structure&order=id.desc')
+  ])
+  .then(function([orgRows, schRows, shareRows, leaveRows, noticeRows, projRows]) {
+    if (!currentUser) return;
+    if (!db) {
+      initShellWithOrg(orgRows);
+    } else {
+      const elecTeam = [], mechTeam = [];
+      db.orgList = (orgRows || []).map(function(r) {
+        const name = String(r.name || '').trim();
+        const team = String(r.team || '').trim();
+        if (team === '전기팀' && name) elecTeam.push(name);
+        if (team === '기계팀' && name) mechTeam.push(name);
+        return {
+          dept: r.dept || '', team: team, name: name, rank: r.rank || '',
+          approver1: r.approver1 || '', phone: r.phone || '', directPhone: r.direct_phone || '',
+          joinDate: r.join_date || '', totalLeave: r.total_leave || '', remainLeave: r.remain_leave || ''
+        };
+      });
+      db.elecTeam = elecTeam;
+      db.mechTeam = mechTeam;
+    }
+    db.scheduleList = (schRows || []).map(r => ({
+      id: r.id, receiptDate: r.receipt_date || '', client: r.client || '', project: r.project_name || '',
+      workDesc: r.work_desc || '', deliveryDate: r.delivery_date || '', orderType: r.order_type || '',
+      workType: r.work_type || '', status: r.status || '진행',
+      elecManager: r.elec_manager || '', elecDone: !!r.elec_done,
+      mechManager: r.mech_manager || '', mechDone: !!r.mech_done, remark: r.remark || ''
+    }));
+    db.shareList = (shareRows || []).map(r => ({
+      id: r.id, receiptDate: r.receipt_date || '', category: r.category || '', dept: r.dept || '',
+      team: r.team || '', author: r.author || '', client: r.client || '', project: r.project_name || '',
+      content: r.content || '', deliveryDate: r.delivery_date || '', workType: r.work_type || '',
+      elecApproval: r.elec_approval || '대기', mechApproval: r.mech_approval || '대기', progress: r.progress || '대기'
+    }));
+    db.leaveList = (leaveRows || []).map(r => ({
+      id: r.id, requestDate: r.request_date || '', requester: r.requester || '', team: r.team || '',
+      dept: r.dept || '', type: r.type || '', startDate: r.start_date || '', endDate: r.end_date || '',
+      reason: r.reason || '', step1: r.step1 || '대기', step2: r.step2 || '대기',
+      step3: r.step3 || '대기', step4: r.step4 || '대기', finalStatus: r.final_status || '결재대기'
+    }));
+    db.noticeList = (noticeRows || []).map(r => ({
+      id: r.id, no: r.notice_no || '', type: r.type || '', title: r.title || '',
+      author: r.author || '', date: r.notice_date || '', pinned: !!r.pinned, content: r.content || ''
+    }));
+    db.projectsList = projRows || [];
+    const pMap = {}, pNames = [];
+    db.projectsList.forEach(p => {
+      const name = String(p.project_name || '').trim();
+      if (name && !pMap[name]) { pMap[name] = true; pNames.push(name); }
+    });
+    db.projectNames = pNames;
+    dataLoaded = true;
+    if (silent && currentTab === 'calendar' && document.getElementById('calDynamicArea')) renderCalendarBody();
+    else if (silent && currentTab === 'chat' && document.getElementById('chatMessages')) renderChatMessagesOnly();
+    else if (silent && document.getElementById('listContainer')) renderListOnly();
+    else render();
+  })
+  .catch(function(err) {
+    if (!db) doLogout(err.message);
+    else showToast('데이터 동기화 오류: ' + err.message, true);
+  });
+}
+function setTab(tab) {
+  currentTab = tab; pageLimit = 100;
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('nav-' + tab).classList.add('active');
+  render(); window.scrollTo(0, 0);
+}
+function badgeHtml(text) {
+  if (text === '완료' || text === '승인' || text === '승인완료' || text === '최종보고완료') return `<span class="badge b-green">${text}</span>`;
+  if (text === '진행' || text === '결재진행중') return `<span class="badge b-blue">${text}</span>`;
+  if (text === '반려' || text === '취소') return `<span class="badge b-red">${text}</span>`;
+  if (text === '보류' || text === '대기') return `<span class="badge b-yellow">${text}</span>`;
+  return `<span class="badge b-gray">${text || '-'}</span>`;
+}
+function esc(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function render() {
+  if (!db) return;
+  const root = document.getElementById('mainContent');
+  if (currentTab === 'schedule') {
+    const st = filterState.scheduleStatus;
     root.innerHTML = `
-      <div class="cal-filter-box">
-        <div class="chip-row" id="calChips"></div>
-        <div class="toolbar" style="margin-bottom:0;">
-          <input type="text" id="calNameInput" placeholder="이름 검색 (담당자·신청자·프로젝트)" value="${esc(calState.nameQuery)}">
+      <div class="toolbar">
+        <input type="text" id="liveSearchInput" placeholder="거래처·프로젝트·담당자 검색" value="${esc(filterState.scheduleQuery)}">
+        <select id="liveStatusSelect">
+          <option value="전체" ${st==='전체'?'selected':''}>상태: 전체</option>
+          <option value="진행" ${st==='진행'?'selected':''}>진행</option>
+          <option value="완료" ${st==='완료'?'selected':''}>완료</option>
+          <option value="보류" ${st==='보류'?'selected':''}>보류</option>
+          <option value="취소" ${st==='취소'?'selected':''}>취소</option>
+        </select>
+      </div>
+      <div id="listContainer"></div>
+    `;
+    document.getElementById('liveSearchInput').addEventListener('input', e => { filterState.scheduleQuery = e.target.value; pageLimit = 100; renderListOnly(); });
+    document.getElementById('liveStatusSelect').addEventListener('change', e => { filterState.scheduleStatus = e.target.value; pageLimit = 100; renderListOnly(); });
+    renderListOnly();
+  } else if (currentTab === 'calendar') {
+    renderCalendarShell(root);
+  } else if (currentTab === 'share') {
+    const f = filterState.shareFilter;
+    root.innerHTML = `
+      <div class="toolbar">
+        <input type="text" id="shareSearchInput" placeholder="프로젝트·거래처·작성자·내용 검색" value="${esc(filterState.shareQuery)}">
+        <select id="shareFilterSelect">
+          <option value="미승인" ${f==='미승인'?'selected':''}>미승인(전기·기계)</option>
+          <option value="전체" ${f==='전체'?'selected':''}>전체 보기</option>
+          <option value="전기승인" ${f==='전기승인'?'selected':''}>전기결제 승인</option>
+          <option value="기계승인" ${f==='기계승인'?'selected':''}>기계결제 승인</option>
+        </select>
+        <button class="btn-primary" onclick="openShareCreateModal()">+ 등록</button>
+      </div>
+      <div id="listContainer"></div>
+    `;
+    document.getElementById('shareSearchInput').addEventListener('input', e => { filterState.shareQuery = e.target.value; pageLimit = 100; renderListOnly(); });
+    document.getElementById('shareFilterSelect').addEventListener('change', e => { filterState.shareFilter = e.target.value; pageLimit = 100; renderListOnly(); });
+    renderListOnly();
+  } else if (currentTab === 'chat') {
+    renderChatTab(root);
+  } else if (currentTab === 'leave') {
+    renderLeaveTab(root);
+  } else {
+    renderNoticeOrgTab(root);
+  }
+}
+
+/* ================= 그외 업무 톡방 ================= */
+function renderChatTab(root) {
+  root.innerHTML = `
+    <div class="chat-box">
+      <div class="chat-header-info">
+        <span>💬 그외 업무 톡방</span>
+        <span style="font-size:11px; color:#cbd5e1;">최근 1년 대화</span>
+      </div>
+      <div class="chat-search-bar">
+        <input type="text" id="chatSearchInput" class="chat-search-input" placeholder="🔍 거래처·프로젝트·작성자·내용·날짜 검색" value="${esc(filterState.chatQuery)}">
+        <button type="button" class="chat-search-clear" onclick="clearChatSearch()">초기화</button>
+      </div>
+      <div id="chatMessages" class="chat-messages"></div>
+      <div class="chat-composer">
+        <div class="chat-proj-wrap">
+          <input type="text" id="chatProjInput" class="chat-proj-input" placeholder="프로젝트명 검색/선택 (선택사항)" oninput="filterChatProjects(this.value)" onfocus="filterChatProjects(this.value)">
+          <div id="chatProjSuggest" class="chat-suggest-up"></div>
         </div>
-        <div class="date-range-row">
-          <input type="date" id="calStartInput" value="${esc(calState.startDate)}">
-          <span style="font-size:12px; font-weight:bold; color:#4b5563;">~</span>
-          <input type="date" id="calEndInput" value="${esc(calState.endDate)}">
-          <button type="button" class="btn-reset" onclick="resetCalFilters()">초기화</button>
+        <div class="chat-send-row">
+          <input type="text" id="chatMsgInput" class="chat-msg-input" placeholder="전달내용을 입력하세요...">
+          <button type="button" class="chat-send-btn" onclick="submitChatMessage()">전송</button>
         </div>
       </div>
-      <div id="calDynamicArea"></div>
-    `;
-    document.getElementById('calNameInput').addEventListener('input', e => {
-      calState.nameQuery = e.target.value;
-      if (calState.nameQuery.trim()) calState.listMode = 'range';
-      renderCalendarBody();
-    });
-    document.getElementById('calStartInput').addEventListener('change', e => {
-      calState.startDate = e.target.value;
-      if (calState.startDate) {
-        const [y, m] = calState.startDate.split('-').map(Number);
-        calState.year = y; calState.month = m; calState.selectedDate = calState.startDate; calState.listMode = 'range';
+    </div>
+  `;
+  document.getElementById('chatSearchInput').addEventListener('input', e => {
+    filterState.chatQuery = e.target.value;
+    renderChatMessagesOnly();
+  });
+  document.getElementById('chatMsgInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); submitChatMessage(); }
+  });
+  renderChatMessagesOnly();
+}
+function clearChatSearch() {
+  filterState.chatQuery = '';
+  const inp = document.getElementById('chatSearchInput');
+  if (inp) inp.value = '';
+  renderChatMessagesOnly();
+}
+function renderChatMessagesOnly() {
+  const box = document.getElementById('chatMessages');
+  if (!box || !db) return;
+  if (!dataLoaded && db.shareList.length === 0) {
+    box.innerHTML = `<div style="text-align:center; color:#334155; font-size:13px; padding:30px 0;">톡방 대화를 불러오는 중입니다...</div>`;
+    return;
+  }
+  const cutoff = getKstMonthsAgoStr(12);
+  const q = (filterState.chatQuery || '').trim().toLowerCase();
+  const msgs = (db.shareList || [])
+    .filter(it => {
+      if (it.category !== '그외') return false;
+      if (it.receiptDate && it.receiptDate < cutoff) return false;
+      if (q) {
+        const target = `${it.receiptDate} ${it.author} ${it.team} ${it.client} ${it.project} ${it.content}`.toLowerCase();
+        if (!target.includes(q)) return false;
       }
-      renderCalendarBody();
-    });
-    document.getElementById('calEndInput').addEventListener('change', e => {
-      calState.endDate = e.target.value;
-      if (calState.endDate) calState.listMode = 'range';
-      renderCalendarBody();
-    });
-    renderCalendarChips();
-    renderCalendarBody();
+      return true;
+    })
+    .slice()
+    .sort((a, b) => a.receiptDate !== b.receiptDate ? a.receiptDate.localeCompare(b.receiptDate) : a.id - b.id);
+  if (msgs.length === 0) {
+    box.innerHTML = `<div style="text-align:center; color:#334155; font-size:13px; padding:30px 0;">${q ? '검색어와 일치하는 대화가 없습니다.' : "최근 1년 내 등록된 '그외' 업무 대화가 없습니다."}</div>`;
+    return;
   }
+  let html = '';
+  msgs.forEach(it => {
+    const isMine = (it.author === db.user.name);
+    html += `
+      <div class="chat-row ${isMine ? 'mine' : 'other'}">
+        <div class="chat-sender">${esc(getAuthorDisplayTitle(it.author, it.team))}</div>
+        <div class="chat-bubble-wrap">
+          <div class="chat-bubble">
+            <div class="chat-meta-tag">거래처: ${esc(it.client || '-')}<br>프로젝트: ${esc(it.project || '-')}</div>
+            <div class="chat-text">${esc(it.content)}</div>
+          </div>
+          <span class="chat-date">${esc(it.receiptDate)}</span>
+        </div>
+      </div>
+    `;
+  });
+  box.innerHTML = html;
+  requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+}
+function filterChatProjects(val) {
+  const box = document.getElementById('chatProjSuggest');
+  if (!box) return;
+  const q = (val || '').trim().toLowerCase();
+  const list = db.projectNames || [];
+  const hits = q ? list.filter(p => p.toLowerCase().includes(q)).slice(0, 20) : list.slice(0, 20);
+  if (hits.length === 0) { box.style.display = 'none'; return; }
+  box.innerHTML = hits.map(p => `<div class="suggest-item" onclick="pickChatProject('${esc(p).replace(/'/g,"\\'")}')">${esc(p)}</div>`).join('');
+  box.style.display = 'block';
+}
+function pickChatProject(name) {
+  document.getElementById('chatProjInput').value = name;
+  document.getElementById('chatProjSuggest').style.display = 'none';
+}
+function findProjectMeta(projectName) {
+  const clean = String(projectName || '').trim();
+  if (!clean || !db || !db.projectsList) return { client: '', structure: '' };
+  const hit = db.projectsList.find(p => String(p.project_name || '').trim() === clean);
+  return hit ? { client: hit.client || '', structure: hit.structure || '' } : { client: '', structure: '' };
+}
+function submitChatMessage() {
+  const projInput = document.getElementById('chatProjInput');
+  const msgInput = document.getElementById('chatMsgInput');
+  const suggestBox = document.getElementById('chatProjSuggest');
+  if (suggestBox) suggestBox.style.display = 'none';
+  const content = (msgInput ? msgInput.value : '').trim();
+  const project = (projInput ? projInput.value : '').trim();
+  if (!content) { showToast('전달내용을 입력해 주세요.', true); return; }
+  const meta = findProjectMeta(project);
+  const row = {
+    receipt_date: getKstTodayStr(), category: '그외', dept: db.user.dept || '', team: db.user.team || '',
+    author: db.user.name, client: meta.client, project_name: project, content: content,
+    delivery_date: '', work_type: '그외업무', elec_approval: '대기', mech_approval: '대기', progress: '대기', is_deleted: false
+  };
+  if (msgInput) msgInput.value = '';
+  sbFetch('work_shares', { method: 'POST', body: row })
+    .then(() => { showToast('등록되었습니다.'); refreshData(true); })
+    .catch(e => showToast('오류: ' + e.message, true));
+}
 
-  function renderCalendarChips() {
-    const box = document.getElementById('calChips');
-    if (!box) return;
-    box.innerHTML = `
-      <button type="button" class="cal-chip ${calState.showSchedule ? 'on-sch' : ''}" onclick="calState.showSchedule=!calState.showSchedule; renderCalendarChips(); renderCalendarBody();">
-        ${calState.showSchedule ? '☑' : '☐'} 일정DB
-      </button>
-      <button type="button" class="cal-chip ${calState.showLeave ? 'on-lv' : ''}" onclick="calState.showLeave=!calState.showLeave; renderCalendarChips(); renderCalendarBody();">
-        ${calState.showLeave ? '☑' : '☐'} 휴가·외근·야근
-      </button>
+/* ================= 캘린더 (일정 + 휴가·외근·야근) ================= */
+function renderCalendarShell(root) {
+  root.innerHTML = `
+    <div class="cal-filter-box">
+      <div class="chip-row" id="calChips"></div>
+      <div class="toolbar" style="margin-bottom:0;">
+        <input type="text" id="calNameInput" placeholder="이름 검색 (담당자·신청자·프로젝트)" value="${esc(calState.nameQuery)}">
+      </div>
+      <div class="date-range-row">
+        <input type="date" id="calStartInput" value="${esc(calState.startDate)}">
+        <span style="font-size:12px; font-weight:bold; color:#4b5563;">~</span>
+        <input type="date" id="calEndInput" value="${esc(calState.endDate)}">
+        <button type="button" class="btn-reset" onclick="resetCalFilters()">초기화</button>
+      </div>
+    </div>
+    <div id="calDynamicArea"></div>
+  `;
+  document.getElementById('calNameInput').addEventListener('input', e => {
+    calState.nameQuery = e.target.value;
+    if (calState.nameQuery.trim()) calState.listMode = 'range';
+    renderCalendarBody();
+  });
+  document.getElementById('calStartInput').addEventListener('change', e => {
+    calState.startDate = e.target.value;
+    if (calState.startDate) {
+      const [y, m] = calState.startDate.split('-').map(Number);
+      calState.year = y; calState.month = m; calState.selectedDate = calState.startDate; calState.listMode = 'range';
+    }
+    renderCalendarBody();
+  });
+  document.getElementById('calEndInput').addEventListener('change', e => {
+    calState.endDate = e.target.value;
+    if (calState.endDate) calState.listMode = 'range';
+    renderCalendarBody();
+  });
+  renderCalendarChips();
+  renderCalendarBody();
+}
+function renderCalendarChips() {
+  const box = document.getElementById('calChips');
+  if (!box) return;
+  box.innerHTML = `
+    <button type="button" class="cal-chip ${calState.showSchedule ? 'on-sch' : ''}" onclick="calState.showSchedule=!calState.showSchedule; renderCalendarChips(); renderCalendarBody();">
+      ${calState.showSchedule ? '☑' : '☐'} 일정DB
+    </button>
+    <button type="button" class="cal-chip ${calState.showLeave ? 'on-lv' : ''}" onclick="calState.showLeave=!calState.showLeave; renderCalendarChips(); renderCalendarBody();">
+      ${calState.showLeave ? '☑' : '☐'} 휴가·외근·야근
+    </button>
+  `;
+}
+function resetCalFilters() {
+  const today = getKstTodayStr();
+  const [y, m] = today.split('-').map(Number);
+  calState = { year: y, month: m, selectedDate: today, showSchedule: true, showLeave: true, nameQuery: '', startDate: '', endDate: '', listMode: 'day' };
+  document.getElementById('calNameInput').value = '';
+  document.getElementById('calStartInput').value = '';
+  document.getElementById('calEndInput').value = '';
+  renderCalendarChips();
+  renderCalendarBody();
+}
+function changeCalMonth(delta) {
+  let y = calState.year, m = calState.month + delta;
+  if (m < 1) { m = 12; y--; }
+  if (m > 12) { m = 1; y++; }
+  calState.year = y; calState.month = m;
+  calState.selectedDate = `${y}-${String(m).padStart(2, '0')}-01`;
+  calState.listMode = 'day';
+  renderCalendarBody();
+}
+function goCalToday() {
+  const today = getKstTodayStr();
+  const [y, m] = today.split('-').map(Number);
+  calState.year = y; calState.month = m; calState.selectedDate = today; calState.listMode = 'day';
+  renderCalendarBody();
+}
+function selectCalDate(dateStr) {
+  calState.selectedDate = dateStr; calState.listMode = 'day'; renderCalendarBody();
+}
+function getFilteredCalendarEvents() {
+  const events = [];
+  const q = calState.nameQuery.trim().toLowerCase();
+  const sDate = calState.startDate, eDate = calState.endDate;
+  if (calState.showSchedule && db.scheduleList) {
+    db.scheduleList.forEach(it => {
+      if (!it.deliveryDate) return;
+      if (sDate && it.deliveryDate < sDate) return;
+      if (eDate && it.deliveryDate > eDate) return;
+      if (q && !`${it.elecManager} ${it.mechManager} ${it.project} ${it.client}`.toLowerCase().includes(q)) return;
+      events.push({ kind: 'schedule', startDate: it.deliveryDate, endDate: it.deliveryDate, pillLabel: `[일정] ${it.project}`, raw: it });
+    });
+  }
+  if (calState.showLeave && db.leaveList) {
+    db.leaveList.forEach(it => {
+      if (isLeaveRejected(it)) return;
+      const st = it.startDate || it.endDate, ed = it.endDate || it.startDate;
+      if (!st) return;
+      if (sDate && ed < sDate) return;
+      if (eDate && st > eDate) return;
+      if (q && !`${it.requester} ${it.team} ${it.type} ${it.reason}`.toLowerCase().includes(q)) return;
+      events.push({ kind: 'leave', startDate: st, endDate: ed, pillLabel: `[${it.type}] ${it.requester}`, raw: it });
+    });
+  }
+  return events;
+}
+function renderCalendarBody() {
+  const area = document.getElementById('calDynamicArea');
+  if (!area || !db) return;
+  const todayStr = getKstTodayStr();
+  const y = calState.year, m = calState.month;
+  const events = getFilteredCalendarEvents();
+  const firstDow = new Date(y, m - 1, 1).getDay();
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const prevMonthDays = new Date(y, m - 1, 0).getDate();
+  const totalCells = Math.ceil((firstDow + daysInMonth) / 7) * 7;
+  let html = `
+    <div class="cal-wrap">
+      <div class="cal-header">
+        <div class="cal-month-title">${y}년 ${m}월</div>
+        <div class="cal-nav-group">
+          <button type="button" class="cal-nav-btn" onclick="changeCalMonth(-1)">◀ 이전달</button>
+          <button type="button" class="cal-nav-btn" onclick="goCalToday()">오늘</button>
+          <button type="button" class="cal-nav-btn" onclick="changeCalMonth(1)">다음달 ▶</button>
+        </div>
+      </div>
+      <div class="cal-grid">
+        <div class="cal-dow sun">일</div><div class="cal-dow">월</div><div class="cal-dow">화</div>
+        <div class="cal-dow">수</div><div class="cal-dow">목</div><div class="cal-dow">금</div><div class="cal-dow sat">토</div>
+  `;
+  for (let i = 0; i < totalCells; i++) {
+    let cy = y, cm = m, cd = 0, isOther = false;
+    if (i < firstDow) {
+      isOther = true; cm = m - 1; if (cm < 1) { cm = 12; cy--; }
+      cd = prevMonthDays - firstDow + 1 + i;
+    } else if (i >= firstDow + daysInMonth) {
+      isOther = true; cm = m + 1; if (cm > 12) { cm = 1; cy++; }
+      cd = i - (firstDow + daysInMonth) + 1;
+    } else { cd = i - firstDow + 1; }
+    const dateStr = `${cy}-${String(cm).padStart(2, '0')}-${String(cd).padStart(2, '0')}`;
+    const dow = i % 7;
+    const dayEvents = events.filter(ev => dateStr >= ev.startDate && dateStr <= ev.endDate);
+    const outRange = (calState.startDate && dateStr < calState.startDate) || (calState.endDate && dateStr > calState.endDate);
+    const cls = ['cal-cell', isOther ? 'other-month' : '', outRange ? 'out-range' : '', dateStr === calState.selectedDate ? 'selected' : ''].filter(Boolean).join(' ');
+    const numCls = ['cal-day-num', dow === 0 ? 'sun' : (dow === 6 ? 'sat' : '')].filter(Boolean).join(' ');
+    const pills = dayEvents.slice(0, 3).map(ev => `<div class="ev-pill ${ev.kind === 'schedule' ? 'ev-sch' : 'ev-lv'}">${esc(ev.pillLabel)}</div>`).join('');
+    const moreHtml = dayEvents.length > 3 ? `<div class="ev-more">+${dayEvents.length - 3}건</div>` : '';
+    html += `
+      <div class="${cls}" onclick="selectCalDate('${dateStr}')">
+        <div class="${numCls}"><span>${cd}</span>${dateStr === todayStr ? '<span class="today-dot">오늘</span>' : ''}</div>
+        ${pills}${moreHtml}
+      </div>
     `;
   }
-
-  function resetCalFilters() {
-    const today = getKstTodayStr();
-    const [y, m] = today.split('-').map(Number);
-    calState = { year: y, month: m, selectedDate: today, showSchedule: true, showLeave: true, nameQuery: '', startDate: '', endDate: '', listMode: 'day' };
-    document.getElementById('calNameInput').value = '';
-    document.getElementById('calStartInput').value = '';
-    document.getElementById('calEndInput').value = '';
-    renderCalendarChips();
-    renderCalendarBody();
+  html += `</div></div>`;
+  const hasFilter = Boolean(calState.nameQuery.trim() || calState.startDate || calState.endDate);
+  const showRangeList = hasFilter && calState.listMode === 'range';
+  const targetEvents = showRangeList ? events.slice().sort((a, b) => b.startDate.localeCompare(a.startDate)) : events.filter(ev => calState.selectedDate >= ev.startDate && calState.selectedDate <= ev.endDate);
+  html += `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
+      <strong style="font-size:13px; color:#1f2937;">
+        ${showRangeList ? `검색·기간 조회 결과 (${targetEvents.length}건)` : `📌 ${calState.selectedDate} 일정 (${targetEvents.length}건)`}
+      </strong>
+      ${hasFilter ? `<button type="button" class="btn-sm" onclick="calState.listMode='${showRangeList ? 'day' : 'range'}'; renderCalendarBody();">${showRangeList ? '선택 날짜만 보기' : '조회 결과 전체 보기'}</button>` : ''}
+    </div>
+  `;
+  if (targetEvents.length === 0) {
+    html += `<div class="card" style="text-align:center; color:#6b7280; font-size:13px;">${dataLoaded ? '해당 조건의 일정이 없습니다.' : '데이터 불러오는 중...'}</div>`;
+  } else {
+    targetEvents.slice(0, 100).forEach(ev => {
+      const it = ev.raw;
+      if (ev.kind === 'schedule') {
+        html += `
+          <div class="card ${getScheduleRowClass(it)}" onclick="openProcessModal(${it.id})">
+            <div class="card-top"><div class="card-client"><span class="badge b-blue">일정DB</span> ${esc(it.client || '-')} · 납품 ${esc(it.deliveryDate)}</div>${badgeHtml(it.status)}</div>
+            <div class="card-title">${esc(it.project)}</div>
+            <div class="card-meta">⚡ 전기: ${esc(it.elecManager || '미지정')} ${it.elecDone ? '✅' : '⏳'} &nbsp;/&nbsp; ⚙️ 기계: ${esc(it.mechManager || '미지정')} ${it.mechDone ? '✅' : '⏳'}${it.remark ? `<br>💬 특이사항: ${esc(it.remark)}` : ''}</div>
+          </div>
+        `;
+      } else {
+        html += `
+          <div class="card" onclick="openLeaveDetailModal(${it.id})">
+            <div class="card-top"><div class="card-client"><span class="badge b-yellow">${esc(it.type)}</span> ${esc(it.requester)} (${esc(it.team)})</div>${badgeHtml(it.finalStatus || '결재대기')}</div>
+            <div class="card-title">${esc(it.startDate)} ~ ${esc(it.endDate)}</div>
+            <div class="card-meta">사유: ${esc(it.reason)}</div>
+          </div>
+        `;
+      }
+    });
   }
+  area.innerHTML = html;
+}
 
-  function changeCalMonth(delta) {
-    let y = calState.year, m = calState.month + delta;
-    if (m < 1) { m = 12; y--; }
-    if (m > 12) { m = 1; y++; }
-    calState.year = y; calState.month = m;
-    calState.selectedDate = `${y}-${String(m).padStart(2, '0')}-01`;
-    calState.listMode = 'day';
-    renderCalendarBody();
-  }
-
-  function goCalToday() {
-    const today = getKstTodayStr();
-    const [y, m] = today.split('-').map(Number);
-    calState.year = y; calState.month = m; calState.selectedDate = today; calState.listMode = 'day';
-    renderCalendarBody();
-  }
-
-  function selectCalDate(dateStr) { calState.selectedDate = dateStr; calState.listMode = 'day'; renderCalendarBody(); }
-
-  function getFilteredCalendarEvents() {
-    const events = [];
-    const q = calState.nameQuery.trim().toLowerCase();
-    const sDate = calState.startDate, eDate = calState.endDate;
-    if (calState.showSchedule && db.scheduleList) {
-      db.scheduleList.forEach(it => {
-        if (!it.deliveryDate) return;
-        if (sDate && it.deliveryDate < sDate) return;
-        if (eDate && it.deliveryDate > eDate) return;
-        if (q && !`${it.elecManager} ${it.mechManager} ${it.project} ${it.client}`.toLowerCase().includes(q)) return;
-        events.push({ kind: 'schedule', startDate: it.deliveryDate, endDate: it.deliveryDate, pillLabel: `[일정] ${it.project}`, raw: it });
-      });
+/* ================= 일정공정 & 업무공유 목록 ================= */
+function renderListOnly() {
+  const container = document.getElementById('listContainer');
+  if (!container || !db) return;
+  if (currentTab === 'schedule') {
+    if (!dataLoaded && db.scheduleList.length === 0) {
+      container.innerHTML = `<div class="card" style="text-align:center; color:#6b7280;">일정공정 데이터를 불러오는 중입니다...</div>`;
+      return;
     }
-    if (calState.showLeave && db.leaveList) {
-      db.leaveList.forEach(it => {
-        if (isLeaveRejected(it)) return;
-        const st = it.startDate || it.endDate, ed = it.endDate || it.startDate;
-        if (!st) return;
-        if (sDate && ed < sDate) return;
-        if (eDate && st > eDate) return;
-        if (q && !`${it.requester} ${it.team} ${it.type} ${it.reason}`.toLowerCase().includes(q)) return;
-        events.push({ kind: 'leave', startDate: st, endDate: ed, pillLabel: `[${it.type}] ${it.requester}`, raw: it });
-      });
-    }
-    return events;
-  }
-
-  function renderCalendarBody() {
-    const area = document.getElementById('calDynamicArea');
-    if (!area || !db) return;
-    const todayStr = getKstTodayStr();
-    const y = calState.year, m = calState.month;
-    const events = getFilteredCalendarEvents();
-    const firstDow = new Date(y, m - 1, 1).getDay();
-    const daysInMonth = new Date(y, m, 0).getDate();
-    const prevMonthDays = new Date(y, m - 1, 0).getDate();
-    const totalCells = Math.ceil((firstDow + daysInMonth) / 7) * 7;
-
-    let html = `
-      <div class="cal-wrap">
-        <div class="cal-header">
-          <div class="cal-month-title">${y}년 ${m}월</div>
-          <div class="cal-nav-group">
-            <button type="button" class="cal-nav-btn" onclick="changeCalMonth(-1)">◀ 이전달</button>
-            <button type="button" class="cal-nav-btn" onclick="goCalToday()">오늘</button>
-            <button type="button" class="cal-nav-btn" onclick="changeCalMonth(1)">다음달 ▶</button>
+    const st = filterState.scheduleStatus;
+    const q = filterState.scheduleQuery.trim().toLowerCase();
+    const filtered = db.scheduleList.filter(it => {
+      if (st !== '전체' && it.status !== st) return false;
+      if (q && !(it.client + ' ' + it.project + ' ' + it.elecManager + ' ' + it.mechManager + ' ' + it.workDesc).toLowerCase().includes(q)) return false;
+      return true;
+    });
+    let html = `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">최근 1년 ${filtered.length}건 (접수일자 최신순)</div>`;
+    filtered.slice(0, pageLimit).forEach(it => {
+      html += `
+        <div class="card ${getScheduleRowClass(it)}" onclick="openProcessModal(${it.id})">
+          <div class="card-top"><div class="card-client">${esc(it.client || '-')} · ${esc(it.receiptDate)}</div>${badgeHtml(it.status)}</div>
+          <div class="card-title">${esc(it.project)}</div>
+          <div class="card-meta">
+            납품: <strong>${esc(it.deliveryDate || '-')}</strong> | 구분: ${esc(it.workType || '-')} (${esc(it.orderType || '-')})<br>
+            ⚡ 전기: ${esc(it.elecManager || '미지정')} ${it.elecDone ? '✅' : '⏳'} &nbsp;/&nbsp; ⚙️ 기계: ${esc(it.mechManager || '미지정')} ${it.mechDone ? '✅' : '⏳'}
+            ${it.remark ? `<br>💬 특이사항: ${esc(it.remark)}` : ''}
           </div>
         </div>
-        <div class="cal-grid">
-          <div class="cal-dow sun">일</div><div class="cal-dow">월</div><div class="cal-dow">화</div>
-          <div class="cal-dow">수</div><div class="cal-dow">목</div><div class="cal-dow">금</div><div class="cal-dow sat">토</div>
-    `;
-
-    for (let i = 0; i < totalCells; i++) {
-      let cy = y, cm = m, cd = 0, isOther = false;
-      if (i < firstDow) { isOther = true; cm = m - 1; if (cm < 1) { cm = 12; cy--; } cd = prevMonthDays - firstDow + 1 + i; }
-      else if (i >= firstDow + daysInMonth) { isOther = true; cm = m + 1; if (cm > 12) { cm = 1; cy++; } cd = i - (firstDow + daysInMonth) + 1; }
-      else { cd = i - firstDow + 1; }
-      const dateStr = `${cy}-${String(cm).padStart(2, '0')}-${String(cd).padStart(2, '0')}`;
-      const dow = i % 7;
-      const dayEvents = events.filter(ev => dateStr >= ev.startDate && dateStr <= ev.endDate);
-      const outRange = (calState.startDate && dateStr < calState.startDate) || (calState.endDate && dateStr > calState.endDate);
-      const cls = ['cal-cell', isOther ? 'other-month' : '', outRange ? 'out-range' : '', dateStr === calState.selectedDate ? 'selected' : ''].filter(Boolean).join(' ');
-      const numCls = ['cal-day-num', dow === 0 ? 'sun' : (dow === 6 ? 'sat' : '')].filter(Boolean).join(' ');
-      const pills = dayEvents.slice(0, 3).map(ev => `<div class="ev-pill ${ev.kind === 'schedule' ? 'ev-sch' : 'ev-lv'}">${esc(ev.pillLabel)}</div>`).join('');
-      const moreHtml = dayEvents.length > 3 ? `<div class="ev-more">+${dayEvents.length - 3}건</div>` : '';
+      `;
+    });
+    if (filtered.length === 0) html += `<div class="card" style="text-align:center; color:#6b7280;">표시할 내역이 없습니다.</div>`;
+    else if (filtered.length > pageLimit) html += `<button class="btn-more" onclick="pageLimit+=100; renderListOnly();">더보기 (${pageLimit} / ${filtered.length}건)</button>`;
+    container.innerHTML = html;
+  } else if (currentTab === 'share') {
+    if (!dataLoaded && db.shareList.length === 0) {
+      container.innerHTML = `<div class="card" style="text-align:center; color:#6b7280;">업무공유 데이터를 불러오는 중입니다...</div>`;
+      return;
+    }
+    const f = filterState.shareFilter;
+    const q = filterState.shareQuery.trim().toLowerCase();
+    const canElec = ELEC_APPROVERS.includes(db.user.name);
+    const canMech = MECH_APPROVERS.includes(db.user.name);
+    const filtered = db.shareList.filter(it => {
+      if (it.elecApproval === '반려' || it.mechApproval === '반려') return false;
+      if (f === '미승인' && (it.elecApproval === '승인' && it.mechApproval === '승인')) return false;
+      if (f === '전기승인' && it.elecApproval !== '승인') return false;
+      if (f === '기계승인' && it.mechApproval !== '승인') return false;
+      if (q && !(it.receiptDate + ' ' + it.client + ' ' + it.project + ' ' + it.author + ' ' + it.content).toLowerCase().includes(q)) return false;
+      return true;
+    });
+    let html = `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">최근 1년 ${filtered.length}건 (접수일자 최신순)</div>`;
+    filtered.slice(0, pageLimit).forEach(it => {
+      const isBothApproved = (it.elecApproval === '승인' && it.mechApproval === '승인');
+      const isAuthor = (it.author === db.user.name);
       html += `
-        <div class="${cls}" onclick="selectCalDate('${dateStr}')">
-          <div class="${numCls}"><span>${cd}</span>${dateStr === todayStr ? '<span class="today-dot">오늘</span>' : ''}</div>
-          ${pills}${moreHtml}
+        <div class="card">
+          <div class="card-top"><div class="card-client">[${esc(it.category)}] ${esc(it.author)} · ${esc(it.receiptDate)}</div>${badgeHtml(it.progress || '대기')}</div>
+          <div class="card-title">${esc(it.project || '(프로젝트 미지정)')}</div>
+          <div class="card-meta">
+            ${it.client ? `거래처: ${esc(it.client)} | ` : ''}납품: ${esc(it.deliveryDate || '-')} | 작업: ${esc(it.workType || '-')}<br>
+            ${esc(it.content)}<br>
+            ⚡ 전기결제: ${badgeHtml(it.elecApproval)} &nbsp; ⚙️ 기계결제: ${badgeHtml(it.mechApproval)}
+          </div>
+          <div class="action-row">
+            ${canElec && it.elecApproval !== '승인' ? `<button class="btn-ok" onclick="approveShare(${it.id},'elec','승인')">전기 승인</button><button class="btn-no" onclick="approveShare(${it.id},'elec','반려')">전기 반려</button>` : ''}
+            ${canMech && it.mechApproval !== '승인' ? `<button class="btn-ok" onclick="approveShare(${it.id},'mech','승인')">기계 승인</button><button class="btn-no" onclick="approveShare(${it.id},'mech','반려')">기계 반려</button>` : ''}
+            ${isAuthor && !isBothApproved ? `<button class="btn-edit" onclick="openShareEditModal(${it.id})">수정</button><button class="btn-no" onclick="cancelShare(${it.id})">신청 취소</button>` : ''}
+          </div>
         </div>
       `;
-    }
-    html += `</div></div>`;
-
-    const hasFilter = Boolean(calState.nameQuery.trim() || calState.startDate || calState.endDate);
-    const showRangeList = hasFilter && calState.listMode === 'range';
-    const targetEvents = showRangeList ? events.slice().sort((a, b) => b.startDate.localeCompare(a.startDate)) : events.filter(ev => calState.selectedDate >= ev.startDate && calState.selectedDate <= ev.endDate);
-
-    html += `
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
-        <strong style="font-size:13px; color:#1f2937;">
-          ${showRangeList ? `검색·기간 조회 결과 (${targetEvents.length}건)` : `📌 ${calState.selectedDate} 일정 (${targetEvents.length}건)`}
-        </strong>
-        ${hasFilter ? `<button type="button" class="btn-sm" onclick="calState.listMode='${showRangeList ? 'day' : 'range'}'; renderCalendarBody();">${showRangeList ? '선택 날짜만 보기' : '조회 결과 전체 보기'}</button>` : ''}
+    });
+    if (filtered.length > pageLimit) html += `<button class="btn-more" onclick="pageLimit+=100; renderListOnly();">더보기 (${pageLimit} / ${filtered.length}건)</button>`;
+    container.innerHTML = html;
+  }
+}
+function openProcessModal(id) {
+  const it = db.scheduleList.find(x => x.id === id);
+  if (!it) return;
+  const isAdmin = ADMINS.includes(db.user.name);
+  const canElec = isAdmin || isSamePerson(it.elecManager, db.user.name);
+  const canMech = isAdmin || isSamePerson(it.mechManager, db.user.name);
+  const elecOpts = `<option value="">미지정</option>` +
+    (it.elecManager && !db.elecTeam.includes(it.elecManager) ? `<option value="${esc(it.elecManager)}" selected>${esc(it.elecManager)}</option>` : '') +
+    db.elecTeam.map(n => `<option value="${esc(n)}" ${it.elecManager===n?'selected':''}>${esc(n)}</option>`).join('');
+  const mechOpts = `<option value="">미지정</option>` +
+    (it.mechManager && !db.mechTeam.includes(it.mechManager) ? `<option value="${esc(it.mechManager)}" selected>${esc(it.mechManager)}</option>` : '') +
+    db.mechTeam.map(n => `<option value="${esc(n)}" ${it.mechManager===n?'selected':''}>${esc(n)}</option>`).join('');
+  document.getElementById('modalSheet').innerHTML = `
+    <div class="modal-head"><h3>일정공정 상세/수정</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
+    <div style="font-size:13px; color:#374151; margin-bottom:12px;"><strong>[${esc(it.client)}]</strong> ${esc(it.project)}<br><span style="font-size:12px; color:#6b7280;">접수: ${esc(it.receiptDate)} | 납품: ${esc(it.deliveryDate || '-')} | ${esc(it.workDesc)}</span></div>
+    <div class="fg"><label>작업상태 ${isAdmin ? '' : '(관리자 전용)'}</label>
+      <select id="m_status" ${isAdmin ? '' : 'disabled'}>
+        <option value="진행" ${it.status==='진행'?'selected':''}>진행</option><option value="완료" ${it.status==='완료'?'selected':''}>완료</option>
+        <option value="보류" ${it.status==='보류'?'selected':''}>보류</option><option value="취소" ${it.status==='취소'?'selected':''}>취소</option>
+      </select>
+    </div>
+    <div class="fg"><label>전기담당 ${isAdmin ? '' : '(관리자 전용)'}</label><select id="m_elecMgr" ${isAdmin ? '' : 'disabled'}>${elecOpts}</select></div>
+    <div class="fg"><label>기계담당 ${isAdmin ? '' : '(관리자 전용)'}</label><select id="m_mechMgr" ${isAdmin ? '' : 'disabled'}>${mechOpts}</select></div>
+    <div class="fg"><label>완료 체크 (담당자 본인 또는 관리자)</label>
+      <div class="chk-row">
+        <label><input type="checkbox" id="m_elecDone" ${it.elecDone?'checked':''} ${canElec?'':'disabled'}> 전기완료</label>
+        <label><input type="checkbox" id="m_mechDone" ${it.mechDone?'checked':''} ${canMech?'':'disabled'}> 기계완료</label>
       </div>
-    `;
-    if (targetEvents.length === 0) {
-      html += `<div class="card" style="text-align:center; color:#6b7280; font-size:13px;">${dataLoaded ? '해당 조건의 일정이 없습니다.' : '데이터 불러오는 중...'}</div>`;
-    } else {
-      targetEvents.slice(0, 100).forEach(ev => {
-        const it = ev.raw;
-        if (ev.kind === 'schedule') {
-          html += `
-            <div class="card" onclick="openProcessModal(${it.id})">
-              <div class="card-top"><div class="card-client"><span class="badge b-blue">일정DB</span> ${esc(it.client || '-')} · 납품 ${esc(it.deliveryDate)}</div>${badgeHtml(it.status)}</div>
-              <div class="card-title">${esc(it.project)}</div>
-              <div class="card-meta">⚡ 전기: ${esc(it.elecManager || '미지정')} ${it.elecDone ? '✅' : '⏳'} &nbsp;/&nbsp; ⚙️ 기계: ${esc(it.mechManager || '미지정')} ${it.mechDone ? '✅' : '⏳'}${it.remark ? `<br>💬 특이사항: ${esc(it.remark)}` : ''}</div>
-            </div>
-          `;
-        } else {
-          html += `
-            <div class="card" onclick="openLeaveDetailModal(${it.id})">
-              <div class="card-top"><div class="card-client"><span class="badge b-yellow">${esc(it.type)}</span> ${esc(it.requester)} (${esc(it.team)})</div>${badgeHtml(it.finalStatus || '결재대기')}</div>
-              <div class="card-title">${esc(it.startDate)} ~ ${esc(it.endDate)}</div>
-              <div class="card-meta">사유: ${esc(it.reason)}</div>
-            </div>
-          `;
+    </div>
+    <div class="fg"><label>특이사항 (전 직원 작성 가능)</label><textarea id="m_remark" rows="3" placeholder="특이사항을 입력하세요">${esc(it.remark)}</textarea></div>
+    <button class="btn-primary" style="width:100%; height:44px;" onclick="saveProcess(${id})">저장하기</button>
+  `;
+  openModal();
+}
+function saveProcess(id) {
+  const it = db.scheduleList.find(x => x.id === id);
+  if (!it) return;
+  const isAdmin = ADMINS.includes(db.user.name);
+  const canElec = isAdmin || isSamePerson(it.elecManager, db.user.name);
+  const canMech = isAdmin || isSamePerson(it.mechManager, db.user.name);
+  const patch = { remark: document.getElementById('m_remark').value, updated_at: new Date().toISOString() };
+  let nextStatus = it.status;
+  if (isAdmin) {
+    nextStatus = document.getElementById('m_status').value;
+    patch.elec_manager = document.getElementById('m_elecMgr').value;
+    patch.mech_manager = document.getElementById('m_mechMgr').value;
+  }
+  let elecDone = it.elecDone;
+  if (canElec) { elecDone = document.getElementById('m_elecDone').checked; patch.elec_done = elecDone; }
+  let mechDone = it.mechDone;
+  if (canMech) { mechDone = document.getElementById('m_mechDone').checked; patch.mech_done = mechDone; }
+  if (elecDone && mechDone) nextStatus = '완료';
+  if (isAdmin || ((canElec || canMech) && elecDone && mechDone)) patch.status = nextStatus;
+  sbFetch('schedules?id=eq.' + id, { method: 'PATCH', body: patch })
+    .then(() => { closeModal(); showToast('저장되었습니다.'); refreshData(true); })
+    .catch(e => showToast('오류: ' + e.message, true));
+}
+
+/* ================= 업무공유 등록 / 수정 / 취소(시트 원본 삭제 연동) ================= */
+function openShareCreateModal() {
+  const canElec = ELEC_APPROVERS.includes(db.user.name);
+  const canMech = MECH_APPROVERS.includes(db.user.name);
+  document.getElementById('modalSheet').innerHTML = `
+    <div class="modal-head"><h3>업무공유 등록</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
+    <div class="fg"><label>작성자 (자동 입력)</label><input type="text" value="${esc(db.user.name)}" disabled></div>
+    <div class="fg"><label>업무구분</label><select id="s_cat" onchange="updateShareWorkSelect('s_cat','s_work')"><option value="일정">일정</option><option value="검토">검토</option><option value="그외">그외</option></select></div>
+    <div class="fg"><label>프로젝트명 (검색 후 선택)</label><input type="text" id="s_proj" placeholder="프로젝트명 일부를 입력하세요" oninput="filterProjects(this.value)"><div id="projSuggest" class="suggest-list"></div></div>
+    <div class="fg"><label>납품일자</label><input type="date" id="s_deliv"></div>
+    <div class="fg"><label>작업구분</label><select id="s_work"></select></div>
+    <div class="fg"><label>전달내용</label><textarea id="s_content" rows="3" placeholder="전달내용을 입력하세요"></textarea></div>
+    <div class="fg" style="display:flex; gap:8px;">
+      <div style="flex:1;"><label>전기결제</label><select id="s_elec" ${canElec?'':'disabled'}><option value="대기">대기</option><option value="승인">승인</option><option value="반려">반려</option></select></div>
+      <div style="flex:1;"><label>기계결제</label><select id="s_mech" ${canMech?'':'disabled'}><option value="대기">대기</option><option value="승인">승인</option><option value="반려">반려</option></select></div>
+    </div>
+    <button class="btn-primary" style="width:100%; height:44px;" onclick="submitShare()">등록하기</button>
+  `;
+  openModal();
+  updateShareWorkSelect('s_cat', 's_work');
+}
+function openShareEditModal(id) {
+  const it = (db.shareList || []).find(x => x.id === id);
+  if (!it) return;
+  document.getElementById('modalSheet').innerHTML = `
+    <div class="modal-head"><h3>업무공유 수정</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
+    <div class="fg"><label>작성자</label><input type="text" value="${esc(it.author)}" disabled></div>
+    <div class="fg"><label>업무구분</label><select id="s_cat" onchange="updateShareWorkSelect('s_cat','s_work')"><option value="일정" ${it.category==='일정'?'selected':''}>일정</option><option value="검토" ${it.category==='검토'?'selected':''}>검토</option><option value="그외" ${it.category==='그외'?'selected':''}>그외</option></select></div>
+    <div class="fg"><label>프로젝트명</label><input type="text" id="s_proj" value="${esc(it.project)}" oninput="filterProjects(this.value)"><div id="projSuggest" class="suggest-list"></div></div>
+    <div class="fg"><label>납품일자</label><input type="date" id="s_deliv" value="${esc(it.deliveryDate)}"></div>
+    <div class="fg"><label>작업구분</label><select id="s_work"></select></div>
+    <div class="fg"><label>전달내용</label><textarea id="s_content" rows="3">${esc(it.content)}</textarea></div>
+    <div style="font-size:12px; color:#b91c1c; margin-bottom:10px;">※ 내용을 수정하면 전기·기계 결제 상태가 '대기'로 초기화됩니다.</div>
+    <button class="btn-primary" style="width:100%; height:44px;" onclick="submitShareEdit(${id})">수정 저장하기</button>
+  `;
+  openModal();
+  updateShareWorkSelect('s_cat', 's_work', it.workType);
+}
+function filterProjects(val) {
+  const box = document.getElementById('projSuggest');
+  const q = (val || '').trim().toLowerCase();
+  if (!q) { box.style.display = 'none'; return; }
+  const hits = (db.projectNames || []).filter(p => p.toLowerCase().includes(q)).slice(0, 15);
+  if (hits.length === 0) { box.style.display = 'none'; return; }
+  box.innerHTML = hits.map(p => `<div class="suggest-item" onclick="pickProject('${esc(p).replace(/'/g,"\\'")}')">${esc(p)}</div>`).join('');
+  box.style.display = 'block';
+}
+function pickProject(name) { document.getElementById('s_proj').value = name; document.getElementById('projSuggest').style.display = 'none'; }
+function submitShare() {
+  const cat = document.getElementById('s_cat').value;
+  const proj = document.getElementById('s_proj').value.trim();
+  const deliv = document.getElementById('s_deliv').value;
+  const work = document.getElementById('s_work').value;
+  const content = document.getElementById('s_content').value.trim();
+  if (!content) { showToast('전달내용을 입력해 주세요.', true); return; }
+  const elecVal = ELEC_APPROVERS.includes(db.user.name) ? document.getElementById('s_elec').value : '대기';
+  const mechVal = MECH_APPROVERS.includes(db.user.name) ? document.getElementById('s_mech').value : '대기';
+  const bothOk = (elecVal === '승인' && mechVal === '승인');
+  const meta = findProjectMeta(proj);
+  const todayStr = getKstTodayStr();
+  sbFetch('work_shares', {
+    method: 'POST',
+    body: {
+      receipt_date: todayStr, category: cat, dept: db.user.dept || '', team: db.user.team || '',
+      author: db.user.name, client: meta.client, project_name: proj, content: content,
+      delivery_date: deliv, work_type: work, elec_approval: elecVal, mech_approval: mechVal,
+      progress: bothOk ? '승인완료' : '대기', is_deleted: false
+    }
+  }).then(() => {
+    if (bothOk && cat === '일정') {
+      return sbFetch('schedules', {
+        method: 'POST',
+        body: {
+          receipt_date: todayStr, client: meta.client, project_name: proj, work_desc: content,
+          delivery_date: deliv, order_type: meta.structure, work_type: work, status: '진행', is_deleted: false
         }
       });
     }
-    area.innerHTML = html;
-  }
-
-  /* ================= 일정공정 & 업무공유 목록 ================= */
-  function renderListOnly() {
-    const container = document.getElementById('listContainer');
-    if (!container || !db) return;
-
-    if (currentTab === 'schedule') {
-      if (!dataLoaded && db.scheduleList.length === 0) {
-        container.innerHTML = `<div class="card" style="text-align:center; color:#6b7280;">일정공정 데이터를 불러오는 중입니다...</div>`;
-        return;
-      }
-      const st = filterState.scheduleStatus;
-      const q = filterState.scheduleQuery.trim().toLowerCase();
-      const filtered = db.scheduleList.filter(it => {
-        if (st !== '전체' && it.status !== st) return false;
-        if (q && !(it.client + ' ' + it.project + ' ' + it.elecManager + ' ' + it.mechManager + ' ' + it.workDesc).toLowerCase().includes(q)) return false;
-        return true;
-      });
-      let html = `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">최근 1년 ${filtered.length}건 (접수일자 최신순)</div>`;
-      filtered.slice(0, pageLimit).forEach(it => {
-        html += `
-          <div class="card" onclick="openProcessModal(${it.id})">
-            <div class="card-top"><div class="card-client">${esc(it.client || '-')} · ${esc(it.receiptDate)}</div>${badgeHtml(it.status)}</div>
-            <div class="card-title">${esc(it.project)}</div>
-            <div class="card-meta">
-              납품: <strong>${esc(it.deliveryDate || '-')}</strong> | 구분: ${esc(it.workType || '-')} (${esc(it.orderType || '-')})<br>
-              ⚡ 전기: ${esc(it.elecManager || '미지정')} ${it.elecDone ? '✅' : '⏳'} &nbsp;/&nbsp; ⚙️ 기계: ${esc(it.mechManager || '미지정')} ${it.mechDone ? '✅' : '⏳'}
-              ${it.remark ? `<br>💬 특이사항: ${esc(it.remark)}` : ''}
-            </div>
-          </div>
-        `;
-      });
-      if (filtered.length === 0) html += `<div class="card" style="text-align:center; color:#6b7280;">표시할 내역이 없습니다.</div>`;
-      else if (filtered.length > pageLimit) html += `<button class="btn-more" onclick="pageLimit+=100; renderListOnly();">더보기 (${pageLimit} / ${filtered.length}건)</button>`;
-      container.innerHTML = html;
-    } else if (currentTab === 'share') {
-      if (!dataLoaded && db.shareList.length === 0) {
-        container.innerHTML = `<div class="card" style="text-align:center; color:#6b7280;">업무공유 데이터를 불러오는 중입니다...</div>`;
-        return;
-      }
-      const f = filterState.shareFilter;
-      const q = filterState.shareQuery.trim().toLowerCase();
-      const canElec = ELEC_APPROVERS.includes(db.user.name);
-      const canMech = MECH_APPROVERS.includes(db.user.name);
-      const filtered = db.shareList.filter(it => {
-        if (it.elecApproval === '반려' || it.mechApproval === '반려') return false;
-        if (f === '미승인' && (it.elecApproval === '승인' && it.mechApproval === '승인')) return false;
-        if (f === '전기승인' && it.elecApproval !== '승인') return false;
-        if (f === '기계승인' && it.mechApproval !== '승인') return false;
-        if (q && !(it.client + ' ' + it.project + ' ' + it.author + ' ' + it.content).toLowerCase().includes(q)) return false;
-        return true;
-      });
-      let html = `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">최근 1년 ${filtered.length}건 (접수일자 최신순)</div>`;
-      filtered.slice(0, pageLimit).forEach(it => {
-        const isBothApproved = (it.elecApproval === '승인' && it.mechApproval === '승인');
-        const isAuthor = (it.author === db.user.name);
-        html += `
-          <div class="card">
-            <div class="card-top"><div class="card-client">[${esc(it.category)}] ${esc(it.author)} · ${esc(it.receiptDate)}</div>${badgeHtml(it.progress || '대기')}</div>
-            <div class="card-title">${esc(it.project || '(프로젝트 미지정)')}</div>
-            <div class="card-meta">
-              ${it.client ? `거래처: ${esc(it.client)} | ` : ''}납품: ${esc(it.deliveryDate || '-')} | 작업: ${esc(it.workType || '-')}<br>
-              ${esc(it.content)}<br>
-              ⚡ 전기결제: ${badgeHtml(it.elecApproval)} &nbsp; ⚙️ 기계결제: ${badgeHtml(it.mechApproval)}
-            </div>
-            <div class="action-row">
-              ${canElec && it.elecApproval !== '승인' ? `<button class="btn-ok" onclick="approveShare(${it.id},'elec','승인')">전기 승인</button><button class="btn-no" onclick="approveShare(${it.id},'elec','반려')">전기 반려</button>` : ''}
-              ${canMech && it.mechApproval !== '승인' ? `<button class="btn-ok" onclick="approveShare(${it.id},'mech','승인')">기계 승인</button><button class="btn-no" onclick="approveShare(${it.id},'mech','반려')">기계 반려</button>` : ''}
-              ${isAuthor && !isBothApproved ? `<button class="btn-edit" onclick="openShareEditModal(${it.id})">수정</button><button class="btn-no" onclick="cancelShare(${it.id})">신청 취소</button>` : ''}
-            </div>
-          </div>
-        `;
-      });
-      if (filtered.length > pageLimit) html += `<button class="btn-more" onclick="pageLimit+=100; renderListOnly();">더보기 (${pageLimit} / ${filtered.length}건)</button>`;
-      container.innerHTML = html;
-    }
-  }
-
-  function openProcessModal(id) {
-    const it = db.scheduleList.find(x => x.id === id);
-    if (!it) return;
-    const isAdmin = ADMINS.includes(db.user.name);
-    const canElec = isAdmin || isSamePerson(it.elecManager, db.user.name);
-    const canMech = isAdmin || isSamePerson(it.mechManager, db.user.name);
-    const elecOpts = `<option value="">미지정</option>` + (it.elecManager && !db.elecTeam.includes(it.elecManager) ? `<option value="${esc(it.elecManager)}" selected>${esc(it.elecManager)}</option>` : '') + db.elecTeam.map(n => `<option value="${esc(n)}" ${it.elecManager===n?'selected':''}>${esc(n)}</option>`).join('');
-    const mechOpts = `<option value="">미지정</option>` + (it.mechManager && !db.mechTeam.includes(it.mechManager) ? `<option value="${esc(it.mechManager)}" selected>${esc(it.mechManager)}</option>` : '') + db.mechTeam.map(n => `<option value="${esc(n)}" ${it.mechManager===n?'selected':''}>${esc(n)}</option>`).join('');
-
-    document.getElementById('modalSheet').innerHTML = `
-      <div class="modal-head"><h3>일정공정 상세/수정</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
-      <div style="font-size:13px; color:#374151; margin-bottom:12px;"><strong>[${esc(it.client)}]</strong> ${esc(it.project)}<br><span style="font-size:12px; color:#6b7280;">접수: ${esc(it.receiptDate)} | 납품: ${esc(it.deliveryDate || '-')} | ${esc(it.workDesc)}</span></div>
-      <div class="fg"><label>작업상태 ${isAdmin ? '' : '(관리자 전용)'}</label>
-        <select id="m_status" ${isAdmin ? '' : 'disabled'}>
-          <option value="진행" ${it.status==='진행'?'selected':''}>진행</option><option value="완료" ${it.status==='완료'?'selected':''}>완료</option>
-          <option value="보류" ${it.status==='보류'?'selected':''}>보류</option><option value="취소" ${it.status==='취소'?'selected':''}>취소</option>
-        </select>
-      </div>
-      <div class="fg"><label>전기담당 ${isAdmin ? '' : '(관리자 전용)'}</label><select id="m_elecMgr" ${isAdmin ? '' : 'disabled'}>${elecOpts}</select></div>
-      <div class="fg"><label>기계담당 ${isAdmin ? '' : '(관리자 전용)'}</label><select id="m_mechMgr" ${isAdmin ? '' : 'disabled'}>${mechOpts}</select></div>
-      <div class="fg"><label>완료 체크 (담당자 본인 또는 관리자)</label>
-        <div class="chk-row">
-          <label><input type="checkbox" id="m_elecDone" ${it.elecDone?'checked':''} ${canElec?'':'disabled'}> 전기완료</label>
-          <label><input type="checkbox" id="m_mechDone" ${it.mechDone?'checked':''} ${canMech?'':'disabled'}> 기계완료</label>
-        </div>
-      </div>
-      <div class="fg"><label>특이사항 (전 직원 작성 가능)</label><textarea id="m_remark" rows="3" placeholder="특이사항을 입력하세요">${esc(it.remark)}</textarea></div>
-      <button class="btn-primary" style="width:100%; height:44px;" onclick="saveProcess(${id})">저장하기</button>
-    `;
-    openModal();
-  }
-
-  function saveProcess(id) {
-    const it = db.scheduleList.find(x => x.id === id);
-    if (!it) return;
-    const isAdmin = ADMINS.includes(db.user.name);
-    const canElec = isAdmin || isSamePerson(it.elecManager, db.user.name);
-    const canMech = isAdmin || isSamePerson(it.mechManager, db.user.name);
-    const patch = { remark: document.getElementById('m_remark').value, updated_at: new Date().toISOString() };
-    let nextStatus = it.status;
-    if (isAdmin) {
-      nextStatus = document.getElementById('m_status').value;
-      patch.elec_manager = document.getElementById('m_elecMgr').value;
-      patch.mech_manager = document.getElementById('m_mechMgr').value;
-    }
-    let elecDone = it.elecDone;
-    if (canElec) { elecDone = document.getElementById('m_elecDone').checked; patch.elec_done = elecDone; }
-    let mechDone = it.mechDone;
-    if (canMech) { mechDone = document.getElementById('m_mechDone').checked; patch.mech_done = mechDone; }
-    if (elecDone && mechDone) nextStatus = '완료';
-    if (isAdmin || ((canElec || canMech) && elecDone && mechDone)) patch.status = nextStatus;
-
-    sbFetch('schedules?id=eq.' + id, { method: 'PATCH', body: patch })
-      .then(() => { closeModal(); showToast('저장되었습니다.'); refreshData(true); })
+  }).then(() => { closeModal(); showToast('업무공유가 등록되었습니다.'); refreshData(true); })
+    .catch(e => showToast('오류: ' + e.message, true));
+}
+function submitShareEdit(id) {
+  const cat = document.getElementById('s_cat').value;
+  const proj = document.getElementById('s_proj').value.trim();
+  const deliv = document.getElementById('s_deliv').value;
+  const work = document.getElementById('s_work').value;
+  const content = document.getElementById('s_content').value.trim();
+  if (!content) { showToast('전달내용을 입력해 주세요.', true); return; }
+  const meta = findProjectMeta(proj);
+  sbFetch('work_shares?id=eq.' + id, {
+    method: 'PATCH',
+    body: { category: cat, client: meta.client, project_name: proj, delivery_date: deliv, work_type: work, content: content, elec_approval: '대기', mech_approval: '대기', progress: '대기' }
+  }).then(() => { closeModal(); showToast('업무공유가 수정되었습니다.'); refreshData(true); })
+    .catch(e => showToast('오류: ' + e.message, true));
+}
+function cancelShare(id) {
+  showConfirm('등록한 업무공유 신청을 취소(시트 포함 삭제)하시겠습니까?', function() {
+    sbFetch('work_shares?id=eq.' + id, { method: 'PATCH', body: { is_deleted: true } })
+      .then(() => { showToast('업무공유 신청이 취소되었습니다.'); refreshData(true); })
       .catch(e => showToast('오류: ' + e.message, true));
-  }
-
-  /* ================= 업무공유 등록 / 수정 / 취소(시트 원본 삭제 연동) ================= */
-  function openShareCreateModal() {
-    const canElec = ELEC_APPROVERS.includes(db.user.name);
-    const canMech = MECH_APPROVERS.includes(db.user.name);
-    document.getElementById('modalSheet').innerHTML = `
-      <div class="modal-head"><h3>업무공유 등록</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
-      <div class="fg"><label>작성자 (자동 입력)</label><input type="text" value="${esc(db.user.name)}" disabled></div>
-      <div class="fg"><label>업무구분</label><select id="s_cat" onchange="updateShareWorkSelect('s_cat','s_work')"><option value="일정">일정</option><option value="검토">검토</option><option value="그외">그외</option></select></div>
-      <div class="fg"><label>프로젝트명 (검색 후 선택)</label><input type="text" id="s_proj" placeholder="프로젝트명 일부를 입력하세요" oninput="filterProjects(this.value)"><div id="projSuggest" class="suggest-list"></div></div>
-      <div class="fg"><label>납품일자</label><input type="date" id="s_deliv"></div>
-      <div class="fg"><label>작업구분</label><select id="s_work"></select></div>
-      <div class="fg"><label>전달내용</label><textarea id="s_content" rows="3" placeholder="전달내용을 입력하세요"></textarea></div>
-      <div class="fg" style="display:flex; gap:8px;">
-        <div style="flex:1;"><label>전기결제</label><select id="s_elec" ${canElec?'':'disabled'}><option value="대기">대기</option><option value="승인">승인</option><option value="반려">반려</option></select></div>
-        <div style="flex:1;"><label>기계결제</label><select id="s_mech" ${canMech?'':'disabled'}><option value="대기">대기</option><option value="승인">승인</option><option value="반려">반려</option></select></div>
-      </div>
-      <button class="btn-primary" style="width:100%; height:44px;" onclick="submitShare()">등록하기</button>
-    `;
-    openModal();
-    updateShareWorkSelect('s_cat', 's_work');
-  }
-
-  function openShareEditModal(id) {
-    const it = (db.shareList || []).find(x => x.id === id);
-    if (!it) return;
-    document.getElementById('modalSheet').innerHTML = `
-      <div class="modal-head"><h3>업무공유 수정</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
-      <div class="fg"><label>작성자</label><input type="text" value="${esc(it.author)}" disabled></div>
-      <div class="fg"><label>업무구분</label><select id="s_cat" onchange="updateShareWorkSelect('s_cat','s_work')"><option value="일정" ${it.category==='일정'?'selected':''}>일정</option><option value="검토" ${it.category==='검토'?'selected':''}>검토</option><option value="그외" ${it.category==='그외'?'selected':''}>그외</option></select></div>
-      <div class="fg"><label>프로젝트명</label><input type="text" id="s_proj" value="${esc(it.project)}" oninput="filterProjects(this.value)"><div id="projSuggest" class="suggest-list"></div></div>
-      <div class="fg"><label>납품일자</label><input type="date" id="s_deliv" value="${esc(it.deliveryDate)}"></div>
-      <div class="fg"><label>작업구분</label><select id="s_work"></select></div>
-      <div class="fg"><label>전달내용</label><textarea id="s_content" rows="3">${esc(it.content)}</textarea></div>
-      <div style="font-size:12px; color:#b91c1c; margin-bottom:10px;">※ 내용을 수정하면 전기·기계 결제 상태가 '대기'로 초기화됩니다.</div>
-      <button class="btn-primary" style="width:100%; height:44px;" onclick="submitShareEdit(${id})">수정 저장하기</button>
-    `;
-    openModal();
-    updateShareWorkSelect('s_cat', 's_work', it.workType);
-  }
-
-  function filterProjects(val) {
-    const box = document.getElementById('projSuggest');
-    const q = (val || '').trim().toLowerCase();
-    if (!q) { box.style.display = 'none'; return; }
-    const hits = (db.projectNames || []).filter(p => p.toLowerCase().includes(q)).slice(0, 15);
-    if (hits.length === 0) { box.style.display = 'none'; return; }
-    box.innerHTML = hits.map(p => `<div class="suggest-item" onclick="pickProject('${esc(p).replace(/'/g,"\\'")}')">${esc(p)}</div>`).join('');
-    box.style.display = 'block';
-  }
-  function pickProject(name) { document.getElementById('s_proj').value = name; document.getElementById('projSuggest').style.display = 'none'; }
-
-  function submitShare() {
-    const cat = document.getElementById('s_cat').value;
-    const proj = document.getElementById('s_proj').value.trim();
-    const deliv = document.getElementById('s_deliv').value;
-    const work = document.getElementById('s_work').value;
-    const content = document.getElementById('s_content').value.trim();
-    if (!content) { showToast('전달내용을 입력해 주세요.', true); return; }
-    const elecVal = ELEC_APPROVERS.includes(db.user.name) ? document.getElementById('s_elec').value : '대기';
-    const mechVal = MECH_APPROVERS.includes(db.user.name) ? document.getElementById('s_mech').value : '대기';
-    const bothOk = (elecVal === '승인' && mechVal === '승인');
-    const meta = findProjectMeta(proj);
-    const todayStr = getKstTodayStr();
-
-    sbFetch('work_shares', {
-      method: 'POST',
-      body: {
-        receipt_date: todayStr, category: cat, dept: db.user.dept || '', team: db.user.team || '',
-        author: db.user.name, client: meta.client, project_name: proj, content: content,
-        delivery_date: deliv, work_type: work, elec_approval: elecVal, mech_approval: mechVal,
-        progress: bothOk ? '승인완료' : '대기', is_deleted: false
-      }
+  });
+}
+function approveShare(id, side, action) {
+  const it = (db.shareList || []).find(x => x.id === id);
+  if (!it) return;
+  const label = side === 'elec' ? '전기' : '기계';
+  showConfirm(`${label}결제를 [${action}] 처리하시겠습니까?`, function() {
+    const nextElec = side === 'elec' ? action : it.elecApproval;
+    const nextMech = side === 'mech' ? action : it.mechApproval;
+    const bothOk = (nextElec === '승인' && nextMech === '승인');
+    const hasReject = (nextElec === '반려' || nextMech === '반려');
+    sbFetch('work_shares?id=eq.' + id, {
+      method: 'PATCH',
+      body: { elec_approval: nextElec, mech_approval: nextMech, progress: bothOk ? '승인완료' : (hasReject ? '반려' : '대기') }
     }).then(() => {
-      if (bothOk && cat === '일정') {
+      if (bothOk && it.category === '일정') {
+        const meta = findProjectMeta(it.project);
         return sbFetch('schedules', {
           method: 'POST',
           body: {
-            receipt_date: todayStr, client: meta.client, project_name: proj, work_desc: content,
-            delivery_date: deliv, order_type: meta.structure, work_type: work, status: '진행', is_deleted: false
+            receipt_date: it.receiptDate || getKstTodayStr(), client: it.client || meta.client,
+            project_name: it.project, work_desc: it.content, delivery_date: it.deliveryDate,
+            order_type: meta.structure, work_type: it.workType, status: '진행', is_deleted: false
           }
         });
       }
-    }).then(() => { closeModal(); showToast('업무공유가 등록되었습니다.'); refreshData(true); })
+    }).then(() => { showToast(`${label}결제 [${action}] 처리되었습니다.`); refreshData(true); })
       .catch(e => showToast('오류: ' + e.message, true));
+  });
+}
+
+/* ================= 휴가·외근·야근 결재 ================= */
+function isLeaveCompleted(it) {
+  return it.step4 === '최종보고완료' || it.finalStatus === '승인완료' || (it.type === '야근' && it.step3 === '승인');
+}
+function isLeaveRejected(it) {
+  return it.finalStatus === '반려' || [it.step1, it.step2, it.step3, it.step4].includes('반려');
+}
+function renderLeaveTab(root) {
+  const lt = filterState.leaveType, ls = filterState.leaveStatus;
+  const filtered = db.leaveList.filter(it => {
+    const done = isLeaveCompleted(it), rej = isLeaveRejected(it);
+    if (ls === '진행중' && (done || rej)) return false;
+    if (ls === '승인완료' && !done) return false;
+    if (ls === '반려' && !rej) return false;
+    return lt === '전체' || it.type === lt;
+  });
+  let html = `
+    <div class="toolbar">
+      <select onchange="filterState.leaveStatus=this.value; render();">
+        <option value="진행중" ${ls==='진행중'?'selected':''}>상태: 진행중</option>
+        <option value="승인완료" ${ls==='승인완료'?'selected':''}>승인완료</option>
+        <option value="반려" ${ls==='반려'?'selected':''}>반려</option>
+        <option value="전체" ${ls==='전체'?'selected':''}>전체</option>
+      </select>
+      <select onchange="filterState.leaveType=this.value; render();">
+        <option value="전체" ${lt==='전체'?'selected':''}>구분: 전체</option>
+        <option value="연차" ${lt==='연차'?'selected':''}>연차</option><option value="반차" ${lt==='반차'?'selected':''}>반차</option>
+        <option value="외근" ${lt==='외근'?'selected':''}>외근</option><option value="출장" ${lt==='출장'?'selected':''}>출장</option>
+        <option value="야근" ${lt==='야근'?'selected':''}>야근</option><option value="병가·기타" ${lt==='병가·기타'?'selected':''}>병가·기타</option>
+      </select>
+      <button class="btn-primary" onclick="openLeaveModal()">+ 결재 신청</button>
+    </div>
+  `;
+  if (!dataLoaded && db.leaveList.length === 0) {
+    root.innerHTML = html + `<div class="card" style="text-align:center; color:#6b7280;">결재 내역을 불러오는 중입니다...</div>`;
+    return;
   }
-
-  function submitShareEdit(id) {
-    const cat = document.getElementById('s_cat').value;
-    const proj = document.getElementById('s_proj').value.trim();
-    const deliv = document.getElementById('s_deliv').value;
-    const work = document.getElementById('s_work').value;
-    const content = document.getElementById('s_content').value.trim();
-    if (!content) { showToast('전달내용을 입력해 주세요.', true); return; }
-    const meta = findProjectMeta(proj);
-    sbFetch('work_shares?id=eq.' + id, {
-      method: 'PATCH',
-      body: { category: cat, client: meta.client, project_name: proj, delivery_date: deliv, work_type: work, content: content, elec_approval: '대기', mech_approval: '대기', progress: '대기' }
-    }).then(() => { closeModal(); showToast('업무공유가 수정되었습니다.'); refreshData(true); })
-      .catch(e => showToast('오류: ' + e.message, true));
-  }
-
-  function cancelShare(id) {
-    showConfirm('등록한 업무공유 신청을 취소(시트 포함 삭제)하시겠습니까?', function() {
-      sbFetch('work_shares?id=eq.' + id, { method: 'PATCH', body: { is_deleted: true } })
-        .then(() => { showToast('업무공유 신청이 취소되었습니다.'); refreshData(true); })
-        .catch(e => showToast('오류: ' + e.message, true));
-    });
-  }
-
-  function approveShare(id, side, action) {
-    const it = (db.shareList || []).find(x => x.id === id);
-    if (!it) return;
-    const label = side === 'elec' ? '전기' : '기계';
-    showConfirm(`${label}결제를 [${action}] 처리하시겠습니까?`, function() {
-      const nextElec = side === 'elec' ? action : it.elecApproval;
-      const nextMech = side === 'mech' ? action : it.mechApproval;
-      const bothOk = (nextElec === '승인' && nextMech === '승인');
-      const hasReject = (nextElec === '반려' || nextMech === '반려');
-      sbFetch('work_shares?id=eq.' + id, {
-        method: 'PATCH',
-        body: { elec_approval: nextElec, mech_approval: nextMech, progress: bothOk ? '승인완료' : (hasReject ? '반려' : '대기') }
-      }).then(() => {
-        if (bothOk && it.category === '일정') {
-          const meta = findProjectMeta(it.project);
-          return sbFetch('schedules', {
-            method: 'POST',
-            body: {
-              receipt_date: it.receiptDate || getKstTodayStr(), client: it.client || meta.client,
-              project_name: it.project, work_desc: it.content, delivery_date: it.deliveryDate,
-              order_type: meta.structure, work_type: it.workType, status: '진행', is_deleted: false
-            }
-          });
-        }
-      }).then(() => { showToast(`${label}결제 [${action}] 처리되었습니다.`); refreshData(true); })
-        .catch(e => showToast('오류: ' + e.message, true));
-    });
-  }
-
-  /* ================= 휴가·외근·야근 결재 ================= */
-  function isLeaveCompleted(it) { return it.step4 === '최종보고완료' || it.finalStatus === '승인완료' || (it.type === '야근' && it.step3 === '승인'); }
-  function isLeaveRejected(it) { return it.finalStatus === '반려' || [it.step1, it.step2, it.step3, it.step4].includes('반려'); }
-
-  function renderLeaveTab(root) {
-    const lt = filterState.leaveType, ls = filterState.leaveStatus;
-    const filtered = db.leaveList.filter(it => {
-      const done = isLeaveCompleted(it), rej = isLeaveRejected(it);
-      if (ls === '진행중' && (done || rej)) return false;
-      if (ls === '승인완료' && !done) return false;
-      if (ls === '반려' && !rej) return false;
-      return lt === '전체' || it.type === lt;
-    });
-    let html = `
-      <div class="toolbar">
-        <select onchange="filterState.leaveStatus=this.value; render();">
-          <option value="진행중" ${ls==='진행중'?'selected':''}>상태: 진행중</option>
-          <option value="승인완료" ${ls==='승인완료'?'selected':''}>승인완료</option>
-          <option value="반려" ${ls==='반려'?'selected':''}>반려</option>
-          <option value="전체" ${ls==='전체'?'selected':''}>전체</option>
-        </select>
-        <select onchange="filterState.leaveType=this.value; render();">
-          <option value="전체" ${lt==='전체'?'selected':''}>구분: 전체</option>
-          <option value="연차" ${lt==='연차'?'selected':''}>연차</option><option value="반차" ${lt==='반차'?'selected':''}>반차</option>
-          <option value="외근" ${lt==='외근'?'selected':''}>외근</option><option value="출장" ${lt==='출장'?'selected':''}>출장</option>
-          <option value="야근" ${lt==='야근'?'selected':''}>야근</option><option value="병가·기타" ${lt==='병가·기타'?'selected':''}>병가·기타</option>
-        </select>
-        <button class="btn-primary" onclick="openLeaveModal()">+ 결재 신청</button>
-      </div>
-    `;
-    if (!dataLoaded && db.leaveList.length === 0) {
-      root.innerHTML = html + `<div class="card" style="text-align:center; color:#6b7280;">결재 내역을 불러오는 중입니다...</div>`;
-      return;
-    }
-    if (filtered.length === 0) html += `<div class="card" style="text-align:center; color:#6b7280;">해당 상태의 결재 내역이 없습니다.</div>`;
-    filtered.forEach(it => {
-      const isFinalDone = isLeaveCompleted(it), isAuthor = (it.requester === db.user.name), isManager = LEAVE_MANAGERS.includes(db.user.name), isNight = (it.type === '야근');
-      let stepBtn = '';
-      if (!isLeaveRejected(it) && !isFinalDone) {
-        if (it.step1 === '대기' && ['유창범', '송창길'].includes(db.user.name)) stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeave(${it.id},1,'반려')">반려</button>`;
-        else if (it.step1 === '승인' && it.step2 === '대기' && db.user.name === '민숙희') stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeave(${it.id},2,'반려')">반려</button>`;
-        else if (it.step2 === '승인' && it.step3 === '대기' && db.user.name === '김명환') stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeave(${it.id},3,'반려')">반려</button>`;
-        else if (!isNight && it.step3 === '승인' && it.step4 === '대기' && db.user.name === '이종택') stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeave(${it.id},4,'반려')">반려</button>`;
-      }
-      if (isAuthor && !isFinalDone) stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.id})">수정</button>`;
-      if (isAuthor || isManager) stepBtn += `<button class="btn-no" onclick="cancelLeave(${it.id})">${isFinalDone ? '승인 철회(삭제)' : '신청 취소'}</button>`;
-      const finalBadge = isNight ? (it.step3 === '승인' ? badgeHtml('승인완료') : badgeHtml('전무전결')) : badgeHtml(it.step4);
-      html += `
-        <div class="card">
-          <div class="card-top"><div class="card-client">${esc(it.requester)} (${esc(it.team)}) · ${esc(it.type)}</div>${badgeHtml(it.finalStatus || '결재대기')}</div>
-          <div class="card-title">${esc(it.startDate)} ~ ${esc(it.endDate)}</div>
-          <div class="card-meta">사유: ${esc(it.reason)}<br>1차: ${badgeHtml(it.step1)} → 2차: ${badgeHtml(it.step2)} → 3차: ${badgeHtml(it.step3)} → 최종: ${finalBadge}</div>
-          ${stepBtn ? `<div class="action-row">${stepBtn}</div>` : ''}
-        </div>
-      `;
-    });
-    root.innerHTML = html;
-  }
-
-  function openLeaveDetailModal(id) {
-    const it = (db.leaveList || []).find(x => x.id === id);
-    if (!it) return;
+  if (filtered.length === 0) html += `<div class="card" style="text-align:center; color:#6b7280;">해당 상태의 결재 내역이 없습니다.</div>`;
+  filtered.forEach(it => {
     const isFinalDone = isLeaveCompleted(it), isAuthor = (it.requester === db.user.name), isManager = LEAVE_MANAGERS.includes(db.user.name), isNight = (it.type === '야근');
     let stepBtn = '';
     if (!isLeaveRejected(it) && !isFinalDone) {
-      if (it.step1 === '대기' && ['유창범', '송창길'].includes(db.user.name)) stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},1,'반려')">반려</button>`;
-      else if (it.step1 === '승인' && it.step2 === '대기' && db.user.name === '민숙희') stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},2,'반려')">반려</button>`;
-      else if (it.step2 === '승인' && it.step3 === '대기' && db.user.name === '김명환') stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},3,'반려')">반려</button>`;
-      else if (!isNight && it.step3 === '승인' && it.step4 === '대기' && db.user.name === '이종택') stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},4,'반려')">반려</button>`;
+      if (it.step1 === '대기' && ['유창범', '송창길'].includes(db.user.name)) stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeave(${it.id},1,'반려')">반려</button>`;
+      else if (it.step1 === '승인' && it.step2 === '대기' && db.user.name === '민숙희') stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeave(${it.id},2,'반려')">반려</button>`;
+      else if (it.step2 === '승인' && it.step3 === '대기' && db.user.name === '김명환') stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeave(${it.id},3,'반려')">반려</button>`;
+      else if (!isNight && it.step3 === '승인' && it.step4 === '대기' && db.user.name === '이종택') stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeave(${it.id},4,'반려')">반려</button>`;
     }
     if (isAuthor && !isFinalDone) stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.id})">수정</button>`;
     if (isAuthor || isManager) stepBtn += `<button class="btn-no" onclick="cancelLeave(${it.id})">${isFinalDone ? '승인 철회(삭제)' : '신청 취소'}</button>`;
-    const finalBadge = isNight ? (it.step3 === '승인' ? badgeHtml('승인완료') : badgeHtml('전무전결')) : badgeHtml(it.finalStatus || it.step4);
-    document.getElementById('modalSheet').innerHTML = `
-      <div class="modal-head"><h3>휴가·외근·야근 상세</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
-      <div style="font-size:14px; line-height:1.7; color:#1f2937;">
-        <div><strong>신청자:</strong> ${esc(it.requester)} (${esc(it.dept)} · ${esc(it.team)})</div>
-        <div><strong>구분:</strong> ${esc(it.type)}</div>
-        <div><strong>기간:</strong> ${esc(it.startDate)} ~ ${esc(it.endDate)}</div>
-        <div><strong>사유:</strong> ${esc(it.reason)}</div>
-        <div style="margin-top:8px;"><strong>결재 현황:</strong><br>1차: ${badgeHtml(it.step1)} → 2차: ${badgeHtml(it.step2)} → 3차: ${badgeHtml(it.step3)} → 최종: ${finalBadge}</div>
+    const finalBadge = isNight ? (it.step3 === '승인' ? badgeHtml('승인완료') : badgeHtml('전무전결')) : badgeHtml(it.step4);
+    html += `
+      <div class="card">
+        <div class="card-top"><div class="card-client">${esc(it.requester)} (${esc(it.team)}) · ${esc(it.type)}</div>${badgeHtml(it.finalStatus || '결재대기')}</div>
+        <div class="card-title">${esc(it.startDate)} ~ ${esc(it.endDate)}</div>
+        <div class="card-meta">사유: ${esc(it.reason)}<br>1차: ${badgeHtml(it.step1)} → 2차: ${badgeHtml(it.step2)} → 3차: ${badgeHtml(it.step3)} → 최종: ${finalBadge}</div>
+        ${stepBtn ? `<div class="action-row">${stepBtn}</div>` : ''}
       </div>
-      ${stepBtn ? `<div class="action-row" style="margin-top:16px;">${stepBtn}</div>` : ''}
     `;
-    openModal();
+  });
+  root.innerHTML = html;
+}
+function openLeaveDetailModal(id) {
+  const it = (db.leaveList || []).find(x => x.id === id);
+  if (!it) return;
+  const isFinalDone = isLeaveCompleted(it), isAuthor = (it.requester === db.user.name), isManager = LEAVE_MANAGERS.includes(db.user.name), isNight = (it.type === '야근');
+  let stepBtn = '';
+  if (!isLeaveRejected(it) && !isFinalDone) {
+    if (it.step1 === '대기' && ['유창범', '송창길'].includes(db.user.name)) stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},1,'반려')">반려</button>`;
+    else if (it.step1 === '승인' && it.step2 === '대기' && db.user.name === '민숙희') stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},2,'반려')">반려</button>`;
+    else if (it.step2 === '승인' && it.step3 === '대기' && db.user.name === '김명환') stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},3,'반려')">반려</button>`;
+    else if (!isNight && it.step3 === '승인' && it.step4 === '대기' && db.user.name === '이종택') stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},4,'반려')">반려</button>`;
   }
-
-  function approveLeaveFromModal(id, step, action) { showConfirm(`[${action}] 처리하시겠습니까?`, () => processLeaveApproval(id, step, action, true)); }
-  function openLeaveModal() {
-    document.getElementById('modalSheet').innerHTML = `
-      <div class="modal-head"><h3>휴가·외근·야근 신청</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
-      <div class="fg"><label>신청자</label><input type="text" value="${esc(db.user.name)}" disabled></div>
-      <div class="fg"><label>구분</label><select id="l_type"><option value="연차">연차</option><option value="반차">반차</option><option value="외근">외근</option><option value="출장">출장</option><option value="야근">야근</option><option value="병가·기타">병가·기타</option></select></div>
-      <div class="fg"><label>시작일</label><input type="date" id="l_start"></div>
-      <div class="fg"><label>종료일</label><input type="date" id="l_end"></div>
-      <div class="fg"><label>사유</label><textarea id="l_reason" rows="3"></textarea></div>
-      <button class="btn-primary" style="width:100%; height:44px;" onclick="submitLeave()">결재 요청하기</button>
-    `;
-    openModal();
-  }
-  function openLeaveEditModal(id) {
-    const it = (db.leaveList || []).find(x => x.id === id);
-    if (!it) return;
-    const typeHtml = ['연차', '반차', '외근', '출장', '야근', '병가·기타'].map(t => `<option value="${t}" ${it.type === t ? 'selected' : ''}>${t}</option>`).join('');
-    document.getElementById('modalSheet').innerHTML = `
-      <div class="modal-head"><h3>휴가·외근·야근 수정</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
-      <div class="fg"><label>신청자</label><input type="text" value="${esc(it.requester)}" disabled></div>
-      <div class="fg"><label>구분</label><select id="l_type">${typeHtml}</select></div>
-      <div class="fg"><label>시작일</label><input type="date" id="l_start" value="${esc(it.startDate)}"></div>
-      <div class="fg"><label>종료일</label><input type="date" id="l_end" value="${esc(it.endDate)}"></div>
-      <div class="fg"><label>사유</label><textarea id="l_reason" rows="3">${esc(it.reason)}</textarea></div>
-      <div style="font-size:12px; color:#b91c1c; margin-bottom:10px;">※ 내용을 수정하면 1차~최종 결재가 '대기'로 초기화됩니다.</div>
-      <button class="btn-primary" style="width:100%; height:44px;" onclick="submitLeaveEdit(${id})">수정 저장하기</button>
-    `;
-    openModal();
-  }
-  function submitLeave() {
-    const type = document.getElementById('l_type').value, startDate = document.getElementById('l_start').value, endDate = document.getElementById('l_end').value, reason = document.getElementById('l_reason').value.trim();
-    if (!startDate || !endDate || !reason) { showToast('시작일, 종료일, 사유를 모두 입력해 주세요.', true); return; }
-    sbFetch('leave_requests', {
-      method: 'POST',
-      body: {
-        request_date: getKstTodayStr(), requester: db.user.name, team: db.user.team || '', dept: db.user.dept || '',
-        type: type, start_date: startDate, end_date: endDate, reason: reason,
-        step1: '대기', step2: '대기', step3: '대기', step4: '대기', final_status: '결재대기', is_deleted: false
-      }
-    }).then(() => { closeModal(); showToast('결재 요청이 등록되었습니다.'); refreshData(false); })
-      .catch(e => showToast('오류: ' + e.message, true));
-  }
-  function submitLeaveEdit(id) {
-    const type = document.getElementById('l_type').value, startDate = document.getElementById('l_start').value, endDate = document.getElementById('l_end').value, reason = document.getElementById('l_reason').value.trim();
-    if (!startDate || !endDate || !reason) { showToast('시작일, 종료일, 사유를 모두 입력해 주세요.', true); return; }
-    sbFetch('leave_requests?id=eq.' + id, {
-      method: 'PATCH',
-      body: { type: type, start_date: startDate, end_date: endDate, reason: reason, step1: '대기', step2: '대기', step3: '대기', step4: '대기', final_status: '결재대기' }
-    }).then(() => { closeModal(); showToast('결재 신청이 수정되었습니다.'); refreshData(false); })
-      .catch(e => showToast('오류: ' + e.message, true));
-  }
-  function cancelLeave(id) {
-    const it = (db.leaveList || []).find(x => x.id === id);
-    const isDone = it && isLeaveCompleted(it);
-    const msg = isDone ? '승인 완료된 결재를 철회(시트 포함 삭제)하시겠습니까?' : '신청한 결재를 취소(시트 포함 삭제)하시겠습니까?';
-    showConfirm(msg, function() {
-      closeModal();
-      sbFetch('leave_requests?id=eq.' + id, { method: 'PATCH', body: { is_deleted: true } })
-        .then(() => { showToast(isDone ? '승인이 철회(삭제)되었습니다.' : '결재 신청이 취소되었습니다.'); refreshData(false); })
-        .catch(e => showToast('오류: ' + e.message, true));
-    });
-  }
-  function processLeaveApproval(id, step, action, closeAfter) {
-    const it = (db.leaveList || []).find(x => x.id === id);
-    if (!it) return;
-    const patch = {};
-    if (step === 1) { patch.step1 = action; patch.final_status = (action === '반려') ? '반려' : '결재진행중'; }
-    else if (step === 2) { patch.step2 = action; patch.final_status = (action === '반려') ? '반려' : '결재진행중'; }
-    else if (step === 3) { patch.step3 = action; patch.final_status = (action === '반려') ? '반려' : (it.type === '야근' ? '승인완료' : '결재진행중'); }
-    else if (step === 4) { patch.step4 = (action === '승인') ? '최종보고완료' : '반려'; patch.final_status = (action === '승인') ? '승인완료' : '반려'; }
-    sbFetch('leave_requests?id=eq.' + id, { method: 'PATCH', body: patch })
-      .then(() => { if (closeAfter) closeModal(); showToast(`[${action}] 처리되었습니다.`); refreshData(false); })
-      .catch(e => showToast('오류: ' + e.message, true));
-  }
-  function approveLeave(id, step, action) { showConfirm(`[${action}] 처리하시겠습니까?`, () => processLeaveApproval(id, step, action, false)); }
-
-  /* ================= 공지사항 & 조직도 ================= */
-  function toggleOrgDetail(idx) { selectedOrgIdx = (selectedOrgIdx === idx) ? null : idx; renderNoticeOrgTab(document.getElementById('mainContent')); }
-  function renderNoticeOrgTab(root) {
-    const canNotice = NOTICE_ADMINS.includes(db.user.name);
-    let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;"><strong style="font-size:15px;">📢 공지사항</strong>${canNotice ? `<button class="btn-primary" onclick="openNoticeModal()">+ 공지 등록</button>` : ''}</div>`;
-    if (!dataLoaded && db.noticeList.length === 0) html += `<div class="card" style="text-align:center; color:#6b7280;">공지사항을 불러오는 중입니다...</div>`;
-    else {
-      db.noticeList.forEach(n => {
-        html += `<div class="card"><div class="card-top"><div class="card-client">${n.pinned ? '📌 [고정] ' : ''}${esc(n.type)} · ${esc(n.author)} (${esc(n.date)})</div></div><div class="card-title">${esc(n.title)}</div><div class="card-meta">${esc(n.content)}</div></div>`;
-      });
+  if (isAuthor && !isFinalDone) stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.id})">수정</button>`;
+  if (isAuthor || isManager) stepBtn += `<button class="btn-no" onclick="cancelLeave(${it.id})">${isFinalDone ? '승인 철회(삭제)' : '신청 취소'}</button>`;
+  const finalBadge = isNight ? (it.step3 === '승인' ? badgeHtml('승인완료') : badgeHtml('전무전결')) : badgeHtml(it.finalStatus || it.step4);
+  document.getElementById('modalSheet').innerHTML = `
+    <div class="modal-head"><h3>휴가·외근·야근 상세</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
+    <div style="font-size:14px; line-height:1.7; color:#1f2937;">
+      <div><strong>신청자:</strong> ${esc(it.requester)} (${esc(it.dept)} · ${esc(it.team)})</div>
+      <div><strong>구분:</strong> ${esc(it.type)}</div>
+      <div><strong>기간:</strong> ${esc(it.startDate)} ~ ${esc(it.endDate)}</div>
+      <div><strong>사유:</strong> ${esc(it.reason)}</div>
+      <div style="margin-top:8px;"><strong>결재 현황:</strong><br>1차: ${badgeHtml(it.step1)} → 2차: ${badgeHtml(it.step2)} → 3차: ${badgeHtml(it.step3)} → 최종: ${finalBadge}</div>
+    </div>
+    ${stepBtn ? `<div class="action-row" style="margin-top:16px;">${stepBtn}</div>` : ''}
+  `;
+  openModal();
+}
+function approveLeaveFromModal(id, step, action) { showConfirm(`[${action}] 처리하시겠습니까?`, () => processLeaveApproval(id, step, action, true)); }
+function openLeaveModal() {
+  document.getElementById('modalSheet').innerHTML = `
+    <div class="modal-head"><h3>휴가·외근·야근 신청</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
+    <div class="fg"><label>신청자</label><input type="text" value="${esc(db.user.name)}" disabled></div>
+    <div class="fg"><label>구분</label><select id="l_type"><option value="연차">연차</option><option value="반차">반차</option><option value="외근">외근</option><option value="출장">출장</option><option value="야근">야근</option><option value="병가·기타">병가·기타</option></select></div>
+    <div class="fg"><label>시작일</label><input type="date" id="l_start"></div>
+    <div class="fg"><label>종료일</label><input type="date" id="l_end"></div>
+    <div class="fg"><label>사유</label><textarea id="l_reason" rows="3"></textarea></div>
+    <button class="btn-primary" style="width:100%; height:44px;" onclick="submitLeave()">결재 요청하기</button>
+  `;
+  openModal();
+}
+function openLeaveEditModal(id) {
+  const it = (db.leaveList || []).find(x => x.id === id);
+  if (!it) return;
+  const typeHtml = ['연차', '반차', '외근', '출장', '야근', '병가·기타'].map(t => `<option value="${t}" ${it.type === t ? 'selected' : ''}>${t}</option>`).join('');
+  document.getElementById('modalSheet').innerHTML = `
+    <div class="modal-head"><h3>휴가·외근·야근 수정</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
+    <div class="fg"><label>신청자</label><input type="text" value="${esc(it.requester)}" disabled></div>
+    <div class="fg"><label>구분</label><select id="l_type">${typeHtml}</select></div>
+    <div class="fg"><label>시작일</label><input type="date" id="l_start" value="${esc(it.startDate)}"></div>
+    <div class="fg"><label>종료일</label><input type="date" id="l_end" value="${esc(it.endDate)}"></div>
+    <div class="fg"><label>사유</label><textarea id="l_reason" rows="3">${esc(it.reason)}</textarea></div>
+    <div style="font-size:12px; color:#b91c1c; margin-bottom:10px;">※ 내용을 수정하면 1차~최종 결재가 '대기'로 초기화됩니다.</div>
+    <button class="btn-primary" style="width:100%; height:44px;" onclick="submitLeaveEdit(${id})">수정 저장하기</button>
+  `;
+  openModal();
+}
+function submitLeave() {
+  const type = document.getElementById('l_type').value, startDate = document.getElementById('l_start').value, endDate = document.getElementById('l_end').value, reason = document.getElementById('l_reason').value.trim();
+  if (!startDate || !endDate || !reason) { showToast('시작일, 종료일, 사유를 모두 입력해 주세요.', true); return; }
+  sbFetch('leave_requests', {
+    method: 'POST',
+    body: {
+      request_date: getKstTodayStr(), requester: db.user.name, team: db.user.team || '', dept: db.user.dept || '',
+      type: type, start_date: startDate, end_date: endDate, reason: reason,
+      step1: '대기', step2: '대기', step3: '대기', step4: '대기', final_status: '결재대기', is_deleted: false
     }
-    html += `<div style="margin:18px 0 10px;"><strong style="font-size:15px;">🏢 조직도 (${db.orgList.length}명)</strong> <span style="font-size:12px; color:#6b7280;">(직원 선택 시 상세보기)</span></div>`;
-    db.orgList.forEach((o, idx) => {
-      const isOpen = (selectedOrgIdx === idx);
-      html += `
-        <div class="card" style="padding:12px 14px; cursor:pointer; ${isOpen ? 'border-color:#374151; background:#f8fafc;' : ''}" onclick="toggleOrgDetail(${idx})">
-          <div style="display:flex; justify-content:space-between; align-items:center;"><strong>${esc(o.name)} ${esc(o.rank)}</strong><span style="font-size:12px; color:#4b5563;">${esc(o.dept)} · ${esc(o.team)} ${isOpen ? '▲' : '▼'}</span></div>
-          ${isOpen ? `<div style="margin-top:10px; padding-top:10px; border-top:1px solid #e5e7eb; font-size:13px; color:#374151; line-height:1.7;"><div>📞 <strong>연락처:</strong> ${o.phone ? `<a href="tel:${esc(o.phone)}" onclick="event.stopPropagation()" style="color:#1e40af; text-decoration:none; font-weight:bold;">${esc(o.phone)}</a>` : '-'}</div><div>☎️ <strong>직통번호:</strong> ${esc(o.directPhone || '-')}</div><div>📅 <strong>휴가일수:</strong> ${o.totalLeave ? esc(o.totalLeave) + '일' : '-'} &nbsp;/&nbsp; 🌴 <strong>잔여일수:</strong> <strong style="color:#15803d;">${o.remainLeave ? esc(o.remainLeave) + '일' : '-'}</strong></div></div>` : ''}
-        </div>
-      `;
-    });
-    root.innerHTML = html;
-  }
-
-  function openNoticeModal() {
-    document.getElementById('modalSheet').innerHTML = `
-      <div class="modal-head"><h3>공지사항 등록</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
-      <div class="fg"><label>구분</label><select id="n_type"><option value="일반">일반</option><option value="긴급">긴급</option><option value="인사">인사</option><option value="행사">행사</option></select></div>
-      <div class="fg"><label>제목</label><input type="text" id="n_title"></div>
-      <div class="fg"><label>주요 내용</label><textarea id="n_content" rows="4"></textarea></div>
-      <div class="fg"><div class="chk-row"><label><input type="checkbox" id="n_pin"> 상단 고정</label></div></div>
-      <button class="btn-primary" style="width:100%; height:44px;" onclick="submitNotice()">등록하기</button>
-    `;
-    openModal();
-  }
-
-  function submitNotice() {
-    const type = document.getElementById('n_type').value, title = document.getElementById('n_title').value.trim(), content = document.getElementById('n_content').value.trim(), pinned = document.getElementById('n_pin').checked;
-    if (!title || !content) { showToast('제목과 내용을 입력해 주세요.', true); return; }
-    const nextNo = 'N-' + ('000' + ((db.noticeList ? db.noticeList.length : 0) + 1)).slice(-3);
-    sbFetch('notices', {
-      method: 'POST',
-      body: { notice_no: nextNo, type: type, title: title, author: db.user.name, notice_date: getKstTodayStr(), pinned: pinned, content: content }
-    }).then(() => { closeModal(); showToast('공지사항이 등록되었습니다.'); refreshData(false); })
+  }).then(() => { closeModal(); showToast('결재 요청이 등록되었습니다.'); refreshData(false); })
+    .catch(e => showToast('오류: ' + e.message, true));
+}
+function submitLeaveEdit(id) {
+  const type = document.getElementById('l_type').value, startDate = document.getElementById('l_start').value, endDate = document.getElementById('l_end').value, reason = document.getElementById('l_reason').value.trim();
+  if (!startDate || !endDate || !reason) { showToast('시작일, 종료일, 사유를 모두 입력해 주세요.', true); return; }
+  sbFetch('leave_requests?id=eq.' + id, {
+    method: 'PATCH',
+    body: { type: type, start_date: startDate, end_date: endDate, reason: reason, step1: '대기', step2: '대기', step3: '대기', step4: '대기', final_status: '결재대기' }
+  }).then(() => { closeModal(); showToast('결재 신청이 수정되었습니다.'); refreshData(false); })
+    .catch(e => showToast('오류: ' + e.message, true));
+}
+function cancelLeave(id) {
+  const it = (db.leaveList || []).find(x => x.id === id);
+  const isDone = it && isLeaveCompleted(it);
+  const msg = isDone ? '승인 완료된 결재를 철회(시트 포함 삭제)하시겠습니까?' : '신청한 결재를 취소(시트 포함 삭제)하시겠습니까?';
+  showConfirm(msg, function() {
+    closeModal();
+    sbFetch('leave_requests?id=eq.' + id, { method: 'PATCH', body: { is_deleted: true } })
+      .then(() => { showToast(isDone ? '승인이 철회(삭제)되었습니다.' : '결재 신청이 취소되었습니다.'); refreshData(false); })
       .catch(e => showToast('오류: ' + e.message, true));
+  });
+}
+function processLeaveApproval(id, step, action, closeAfter) {
+  const it = (db.leaveList || []).find(x => x.id === id);
+  if (!it) return;
+  const patch = {};
+  if (step === 1) { patch.step1 = action; patch.final_status = (action === '반려') ? '반려' : '결재진행중'; }
+  else if (step === 2) { patch.step2 = action; patch.final_status = (action === '반려') ? '반려' : '결재진행중'; }
+  else if (step === 3) { patch.step3 = action; patch.final_status = (action === '반려') ? '반려' : (it.type === '야근' ? '승인완료' : '결재진행중'); }
+  else if (step === 4) { patch.step4 = (action === '승인') ? '최종보고완료' : '반려'; patch.final_status = (action === '승인') ? '승인완료' : '반려'; }
+  sbFetch('leave_requests?id=eq.' + id, { method: 'PATCH', body: patch })
+    .then(() => { if (closeAfter) closeModal(); showToast(`[${action}] 처리되었습니다.`); refreshData(false); })
+    .catch(e => showToast('오류: ' + e.message, true));
+}
+function approveLeave(id, step, action) { showConfirm(`[${action}] 처리하시겠습니까?`, () => processLeaveApproval(id, step, action, false)); }
+
+/* ================= 공지사항 & 조직도 ================= */
+function toggleOrgDetail(idx) { selectedOrgIdx = (selectedOrgIdx === idx) ? null : idx; renderNoticeOrgTab(document.getElementById('mainContent')); }
+function renderNoticeOrgTab(root) {
+  const canNotice = NOTICE_ADMINS.includes(db.user.name);
+  let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;"><strong style="font-size:15px;">📢 공지사항</strong>${canNotice ? `<button class="btn-primary" onclick="openNoticeModal()">+ 공지 등록</button>` : ''}</div>`;
+  if (!dataLoaded && db.noticeList.length === 0) html += `<div class="card" style="text-align:center; color:#6b7280;">공지사항을 불러오는 중입니다...</div>`;
+  else {
+    db.noticeList.forEach(n => {
+      html += `<div class="card"><div class="card-top"><div class="card-client">${n.pinned ? '📌 [고정] ' : ''}${esc(n.type)} · ${esc(n.author)} (${esc(n.date)})</div></div><div class="card-title">${esc(n.title)}</div><div class="card-meta">${esc(n.content)}</div></div>`;
+    });
   }
-
-  function openModal() { document.getElementById('modalBg').classList.add('open'); }
-  function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
-
-  document.getElementById('pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
-  if (currentUser) refreshData(false);
+  html += `<div style="margin:18px 0 10px;"><strong style="font-size:15px;">🏢 조직도 (${db.orgList.length}명)</strong> <span style="font-size:12px; color:#6b7280;">(직원 선택 시 상세보기)</span></div>`;
+  db.orgList.forEach((o, idx) => {
+    const isOpen = (selectedOrgIdx === idx);
+    html += `
+      <div class="card" style="padding:12px 14px; cursor:pointer; ${isOpen ? 'border-color:#374151; background:#f8fafc;' : ''}" onclick="toggleOrgDetail(${idx})">
+        <div style="display:flex; justify-content:space-between; align-items:center;"><strong>${esc(o.name)} ${esc(o.rank)}</strong><span style="font-size:12px; color:#4b5563;">${esc(o.dept)} · ${esc(o.team)} ${isOpen ? '▲' : '▼'}</span></div>
+        ${isOpen ? `<div style="margin-top:10px; padding-top:10px; border-top:1px solid #e5e7eb; font-size:13px; color:#374151; line-height:1.7;"><div>📞 <strong>연락처:</strong> ${o.phone ? `<a href="tel:${esc(o.phone)}" onclick="event.stopPropagation()" style="color:#1e40af; text-decoration:none; font-weight:bold;">${esc(o.phone)}</a>` : '-'}</div><div>☎️ <strong>직통번호:</strong> ${esc(o.directPhone || '-')}</div><div>📅 <strong>휴가일수:</strong> ${o.totalLeave ? esc(o.totalLeave) + '일' : '-'} &nbsp;/&nbsp; 🌴 <strong>잔여일수:</strong> <strong style="color:#15803d;">${o.remainLeave ? esc(o.remainLeave) + '일' : '-'}</strong></div></div>` : ''}
+      </div>
+    `;
+  });
+  root.innerHTML = html;
+}
+function openNoticeModal() {
+  document.getElementById('modalSheet').innerHTML = `
+    <div class="modal-head"><h3>공지사항 등록</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
+    <div class="fg"><label>구분</label><select id="n_type"><option value="일반">일반</option><option value="긴급">긴급</option><option value="인사">인사</option><option value="행사">행사</option></select></div>
+    <div class="fg"><label>제목</label><input type="text" id="n_title"></div>
+    <div class="fg"><label>주요 내용</label><textarea id="n_content" rows="4"></textarea></div>
+    <div class="fg"><div class="chk-row"><label><input type="checkbox" id="n_pin"> 상단 고정</label></div></div>
+    <button class="btn-primary" style="width:100%; height:44px;" onclick="submitNotice()">등록하기</button>
+  `;
+  openModal();
+}
+function submitNotice() {
+  const type = document.getElementById('n_type').value, title = document.getElementById('n_title').value.trim(), content = document.getElementById('n_content').value.trim(), pinned = document.getElementById('n_pin').checked;
+  if (!title || !content) { showToast('제목과 내용을 입력해 주세요.', true); return; }
+  const nextNo = 'N-' + ('000' + ((db.noticeList ? db.noticeList.length : 0) + 1)).slice(-3);
+  sbFetch('notices', {
+    method: 'POST',
+    body: { notice_no: nextNo, type: type, title: title, author: db.user.name, notice_date: getKstTodayStr(), pinned: pinned, content: content }
+  }).then(() => { closeModal(); showToast('공지사항이 등록되었습니다.'); refreshData(false); })
+    .catch(e => showToast('오류: ' + e.message, true));
+}
+function openModal() { document.getElementById('modalBg').classList.add('open'); }
+function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
+document.getElementById('pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+if (currentUser) refreshData(false);
 </script>
 </body>
 </html>
