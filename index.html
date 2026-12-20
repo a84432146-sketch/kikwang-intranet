@@ -701,7 +701,7 @@ function fetchAllTable(pathBase) {
     // 2. Supabase 전체 테이블 병렬 초고속 조회
     function refreshData(silent) {
       if (!currentUser) return;
-      const cutoff3M = getKstMonthsAgoStr(12);
+      const cutoff3M = getKstMonthsAgoStr(6);
 
         Promise.all([
     sbFetch('org_members?select=*&status=eq.재직&order=id.asc'),
