@@ -277,11 +277,71 @@ const todayStrInit = getKstTodayStr();
 const [initY, initM] = todayStrInit.split('-').map(Number);
 let filterState = { scheduleStatus: '전체', scheduleQuery: '', shareFilter: '미승인', shareQuery: '', chatQuery: '', leaveType: '전체', leaveStatus: '진행중' };
 let calState = { year: initY, month: initM, selectedDate: todayStrInit, showSchedule: true, showLeave: true, nameQuery: '', startDate: '', endDate: '', listMode: 'day' };
-const ADMINS = ['김명환', '이종택', '유민환', '유창범', '송창길', '최원석', '이준서'];
-const ELEC_APPROVERS = ['김명환', '유창범', '유민환', '이준서'];
-const MECH_APPROVERS = ['송창길', '최원석', '김명환', '이준서'];
+
+const FALLBACK_AUTH = {
+  admins: ['이준서'],
+  finalApprovers: ['이종택'],
+  execApprovers: ['김명환'],
+  teamLeadersByTeam: {
+    '영업팀': ['조혜진'],
+    '총무팀': ['민숙희'],
+    '에너지팀': ['우지훈'],
+    '감리팀': ['차제옥'],
+    '전기팀': ['유창범'],
+    '기계팀': ['송창길', '최원석']
+  }
+};
+const ADMINS_BASE = ['김명환', '이종택', '유민환', '유창범', '송창길', '최원석', '이준서'];
 const NOTICE_ADMINS = ['민숙희', '이종택', '김명환', '이준서'];
-const LEAVE_MANAGERS = ['민숙희', '김명환', '이종택', '유창범', '송창길', '이준서'];
+
+function getAuthConfig() {
+  const orgList = (db && db.orgList) ? db.orgList : [];
+  const admins = [], finalApprovers = [], execApprovers = [], teamLeadersByTeam = {};
+  let hasRoleCol = false;
+  orgList.forEach(o => {
+    const role = String(o.approvalRole || '').replace(/\s+/g, '').trim();
+    if (!role) return;
+    hasRoleCol = true;
+    if (role === '관리자') admins.push(o.name);
+    else if (role === '최종결제') finalApprovers.push(o.name);
+    else if (role === '전무결제') execApprovers.push(o.name);
+    else if (role === '팀장결제' && o.team) {
+      if (!teamLeadersByTeam[o.team]) teamLeadersByTeam[o.team] = [];
+      teamLeadersByTeam[o.team].push(o.name);
+    }
+  });
+  if (!hasRoleCol) return FALLBACK_AUTH;
+  return {
+    admins: admins.length ? admins : FALLBACK_AUTH.admins,
+    finalApprovers: finalApprovers.length ? finalApprovers : FALLBACK_AUTH.finalApprovers,
+    execApprovers: execApprovers.length ? execApprovers : FALLBACK_AUTH.execApprovers,
+    teamLeadersByTeam: Object.keys(teamLeadersByTeam).length ? teamLeadersByTeam : FALLBACK_AUTH.teamLeadersByTeam
+  };
+}
+function isCurrentAdmin() {
+  if (!db || !db.user) return false;
+  return getAuthConfig().admins.includes(db.user.name);
+}
+function getElecApprovers() {
+  const cfg = getAuthConfig();
+  return Array.from(new Set([...(cfg.teamLeadersByTeam['전기팀'] || []), ...cfg.admins]));
+}
+function getMechApprovers() {
+  const cfg = getAuthConfig();
+  return Array.from(new Set([...(cfg.teamLeadersByTeam['기계팀'] || []), ...cfg.admins]));
+}
+function canApproveLeaveStep(it, step) {
+  if (!db || !db.user) return false;
+  const cfg = getAuthConfig();
+  const me = db.user.name;
+  if (cfg.admins.includes(me)) return true;
+  if (step === 1) return (cfg.teamLeadersByTeam[String(it.team || '').trim()] || []).includes(me);
+  if (step === 2) return (cfg.teamLeadersByTeam['총무팀'] || []).includes(me);
+  if (step === 3) return cfg.execApprovers.includes(me);
+  if (step === 4) return cfg.finalApprovers.includes(me);
+  return false;
+}
+
 function getShareWorkTypes(cat) {
   if (cat === '일정') return ['허가', '실시', '변경', '보완', '현장', '내역', '사업승인', '기본설계', '중간설계', '그외업무', '준공', '단락'];
   if (cat === '검토') return ['검토', '심의', '현상', '보완'];
@@ -356,7 +416,7 @@ function doLogin() {
       document.getElementById('loginErr').textContent = err.message;
     });
 }
-function initShellWithOrg(orgRows) {
+function mapOrgRows(orgRows) {
   const elecTeam = [], mechTeam = [];
   const orgList = (orgRows || []).map(function(r) {
     const name = String(r.name || '').trim();
@@ -366,12 +426,17 @@ function initShellWithOrg(orgRows) {
     return {
       dept: r.dept || '', team: team, name: name, rank: r.rank || '',
       approver1: r.approver1 || '', phone: r.phone || '', directPhone: r.direct_phone || '',
-      joinDate: r.join_date || '', totalLeave: r.total_leave || '', remainLeave: r.remain_leave || ''
+      joinDate: r.join_date || '', totalLeave: r.total_leave || '', remainLeave: r.remain_leave || '',
+      approvalRole: r.approval_role || r.auth_role || r.payment_role || r.pay_auth || r.role || r['결제권'] || ''
     };
   });
+  return { elecTeam, mechTeam, orgList };
+}
+function initShellWithOrg(orgRows) {
+  const mapped = mapOrgRows(orgRows);
   db = Object.assign({
     scheduleList: [], projectsList: [], projectNames: [], shareList: [], leaveList: [], noticeList: []
-  }, db || {}, { user: currentUser, elecTeam: elecTeam, mechTeam: mechTeam, orgList: orgList });
+  }, db || {}, { user: currentUser, elecTeam: mapped.elecTeam, mechTeam: mapped.mechTeam, orgList: mapped.orgList });
   document.getElementById('loginView').style.display = 'none';
   document.getElementById('appView').style.display = 'block';
   document.getElementById('userInfo').textContent = `${currentUser.name} ${currentUser.rank} (${currentUser.team})`;
@@ -402,20 +467,10 @@ function refreshData(silent) {
     if (!db) {
       initShellWithOrg(orgRows);
     } else {
-      const elecTeam = [], mechTeam = [];
-      db.orgList = (orgRows || []).map(function(r) {
-        const name = String(r.name || '').trim();
-        const team = String(r.team || '').trim();
-        if (team === '전기팀' && name) elecTeam.push(name);
-        if (team === '기계팀' && name) mechTeam.push(name);
-        return {
-          dept: r.dept || '', team: team, name: name, rank: r.rank || '',
-          approver1: r.approver1 || '', phone: r.phone || '', directPhone: r.direct_phone || '',
-          joinDate: r.join_date || '', totalLeave: r.total_leave || '', remainLeave: r.remain_leave || ''
-        };
-      });
-      db.elecTeam = elecTeam;
-      db.mechTeam = mechTeam;
+      const mapped = mapOrgRows(orgRows);
+      db.orgList = mapped.orgList;
+      db.elecTeam = mapped.elecTeam;
+      db.mechTeam = mapped.mechTeam;
     }
     db.scheduleList = (schRows || []).map(r => ({
       id: r.id, receiptDate: r.receipt_date || '', client: r.client || '', project: r.project_name || '',
@@ -530,7 +585,7 @@ function renderChatTab(root) {
     <div class="chat-box">
       <div class="chat-header-info">
         <span>💬 그외 업무 톡방</span>
-        <span style="font-size:11px; color:#cbd5e1;">최근 1년 대화</span>
+        <span style="font-size:11px; color:#cbd5e1;">최근 6개월 대화</span>
       </div>
       <div class="chat-search-bar">
         <input type="text" id="chatSearchInput" class="chat-search-input" placeholder="🔍 거래처·프로젝트·작성자·내용·날짜 검색" value="${esc(filterState.chatQuery)}">
@@ -571,7 +626,7 @@ function renderChatMessagesOnly() {
     box.innerHTML = `<div style="text-align:center; color:#334155; font-size:13px; padding:30px 0;">톡방 대화를 불러오는 중입니다...</div>`;
     return;
   }
-  const cutoff = getKstMonthsAgoStr(12);
+  const cutoff = getKstMonthsAgoStr(6);
   const q = (filterState.chatQuery || '').trim().toLowerCase();
   const msgs = (db.shareList || [])
     .filter(it => {
@@ -586,7 +641,7 @@ function renderChatMessagesOnly() {
     .slice()
     .sort((a, b) => a.receiptDate !== b.receiptDate ? a.receiptDate.localeCompare(b.receiptDate) : a.id - b.id);
   if (msgs.length === 0) {
-    box.innerHTML = `<div style="text-align:center; color:#334155; font-size:13px; padding:30px 0;">${q ? '검색어와 일치하는 대화가 없습니다.' : "최근 1년 내 등록된 '그외' 업무 대화가 없습니다."}</div>`;
+    box.innerHTML = `<div style="text-align:center; color:#334155; font-size:13px; padding:30px 0;">${q ? '검색어와 일치하는 대화가 없습니다.' : "최근 6개월 내 등록된 '그외' 업무 대화가 없습니다."}</div>`;
     return;
   }
   let html = '';
@@ -877,11 +932,14 @@ function renderListOnly() {
       container.innerHTML = `<div class="card" style="text-align:center; color:#6b7280;">업무공유 데이터를 불러오는 중입니다...</div>`;
       return;
     }
+    const cutoff6M = getKstMonthsAgoStr(6);
     const f = filterState.shareFilter;
     const q = filterState.shareQuery.trim().toLowerCase();
-    const canElec = ELEC_APPROVERS.includes(db.user.name);
-    const canMech = MECH_APPROVERS.includes(db.user.name);
+    const canElec = getElecApprovers().includes(db.user.name);
+    const canMech = getMechApprovers().includes(db.user.name);
+    const isAdmin = isCurrentAdmin();
     const filtered = db.shareList.filter(it => {
+      if (it.receiptDate && it.receiptDate < cutoff6M) return false;
       if (it.elecApproval === '반려' || it.mechApproval === '반려') return false;
       if (f === '미승인' && (it.elecApproval === '승인' && it.mechApproval === '승인')) return false;
       if (f === '전기승인' && it.elecApproval !== '승인') return false;
@@ -889,7 +947,7 @@ function renderListOnly() {
       if (q && !(it.receiptDate + ' ' + it.client + ' ' + it.project + ' ' + it.author + ' ' + it.content).toLowerCase().includes(q)) return false;
       return true;
     });
-    let html = `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">최근 1년 ${filtered.length}건 (접수일자 최신순)</div>`;
+    let html = `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">최근 6개월 ${filtered.length}건 (접수일자 최신순)</div>`;
     filtered.slice(0, pageLimit).forEach(it => {
       const isBothApproved = (it.elecApproval === '승인' && it.mechApproval === '승인');
       const isAuthor = (it.author === db.user.name);
@@ -905,7 +963,7 @@ function renderListOnly() {
           <div class="action-row">
             ${canElec && it.elecApproval !== '승인' ? `<button class="btn-ok" onclick="approveShare(${it.id},'elec','승인')">전기 승인</button><button class="btn-no" onclick="approveShare(${it.id},'elec','반려')">전기 반려</button>` : ''}
             ${canMech && it.mechApproval !== '승인' ? `<button class="btn-ok" onclick="approveShare(${it.id},'mech','승인')">기계 승인</button><button class="btn-no" onclick="approveShare(${it.id},'mech','반려')">기계 반려</button>` : ''}
-            ${isAuthor && !isBothApproved ? `<button class="btn-edit" onclick="openShareEditModal(${it.id})">수정</button><button class="btn-no" onclick="cancelShare(${it.id})">신청 취소</button>` : ''}
+            ${(isAuthor && !isBothApproved) || isAdmin ? `<button class="btn-edit" onclick="openShareEditModal(${it.id})">수정</button><button class="btn-no" onclick="cancelShare(${it.id})">신청 취소</button>` : ''}
           </div>
         </div>
       `;
@@ -917,7 +975,7 @@ function renderListOnly() {
 function openProcessModal(id) {
   const it = db.scheduleList.find(x => x.id === id);
   if (!it) return;
-  const isAdmin = ADMINS.includes(db.user.name);
+  const isAdmin = isCurrentAdmin() || ADMINS_BASE.includes(db.user.name);
   const canElec = isAdmin || isSamePerson(it.elecManager, db.user.name);
   const canMech = isAdmin || isSamePerson(it.mechManager, db.user.name);
   const elecOpts = `<option value="">미지정</option>` +
@@ -951,7 +1009,7 @@ function openProcessModal(id) {
 function saveProcess(id) {
   const it = db.scheduleList.find(x => x.id === id);
   if (!it) return;
-  const isAdmin = ADMINS.includes(db.user.name);
+  const isAdmin = isCurrentAdmin() || ADMINS_BASE.includes(db.user.name);
   const canElec = isAdmin || isSamePerson(it.elecManager, db.user.name);
   const canMech = isAdmin || isSamePerson(it.mechManager, db.user.name);
   const patch = { remark: document.getElementById('m_remark').value, updated_at: new Date().toISOString() };
@@ -974,8 +1032,8 @@ function saveProcess(id) {
 
 /* ================= 업무공유 등록 / 수정 / 취소(시트 원본 삭제 연동) ================= */
 function openShareCreateModal() {
-  const canElec = ELEC_APPROVERS.includes(db.user.name);
-  const canMech = MECH_APPROVERS.includes(db.user.name);
+  const canElec = getElecApprovers().includes(db.user.name);
+  const canMech = getMechApprovers().includes(db.user.name);
   document.getElementById('modalSheet').innerHTML = `
     <div class="modal-head"><h3>업무공유 등록</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
     <div class="fg"><label>작성자 (자동 입력)</label><input type="text" value="${esc(db.user.name)}" disabled></div>
@@ -1027,8 +1085,8 @@ function submitShare() {
   const work = document.getElementById('s_work').value;
   const content = document.getElementById('s_content').value.trim();
   if (!content) { showToast('전달내용을 입력해 주세요.', true); return; }
-  const elecVal = ELEC_APPROVERS.includes(db.user.name) ? document.getElementById('s_elec').value : '대기';
-  const mechVal = MECH_APPROVERS.includes(db.user.name) ? document.getElementById('s_mech').value : '대기';
+  const elecVal = getElecApprovers().includes(db.user.name) ? document.getElementById('s_elec').value : '대기';
+  const mechVal = getMechApprovers().includes(db.user.name) ? document.getElementById('s_mech').value : '대기';
   const bothOk = (elecVal === '승인' && mechVal === '승인');
   const meta = findProjectMeta(proj);
   const todayStr = getKstTodayStr();
@@ -1068,6 +1126,12 @@ function submitShareEdit(id) {
     .catch(e => showToast('오류: ' + e.message, true));
 }
 function cancelShare(id) {
+  const it = (db.shareList || []).find(x => x.id === id);
+  if (!it) return;
+  if (it.author !== db.user.name && !isCurrentAdmin()) {
+    showToast('신청자 본인 또는 관리자만 취소할 수 있습니다.', true);
+    return;
+  }
   showConfirm('등록한 업무공유 신청을 취소(시트 포함 삭제)하시겠습니까?', function() {
     sbFetch('work_shares?id=eq.' + id, { method: 'PATCH', body: { is_deleted: true } })
       .then(() => { showToast('업무공유 신청이 취소되었습니다.'); refreshData(true); })
@@ -1077,6 +1141,11 @@ function cancelShare(id) {
 function approveShare(id, side, action) {
   const it = (db.shareList || []).find(x => x.id === id);
   if (!it) return;
+  const allowed = side === 'elec' ? getElecApprovers() : getMechApprovers();
+  if (!allowed.includes(db.user.name)) {
+    showToast('해당 결제 권한이 없습니다.', true);
+    return;
+  }
   const label = side === 'elec' ? '전기' : '기계';
   showConfirm(`${label}결제를 [${action}] 처리하시겠습니까?`, function() {
     const nextElec = side === 'elec' ? action : it.elecApproval;
@@ -1112,6 +1181,7 @@ function isLeaveRejected(it) {
 }
 function renderLeaveTab(root) {
   const lt = filterState.leaveType, ls = filterState.leaveStatus;
+  const isAdmin = isCurrentAdmin();
   const filtered = db.leaveList.filter(it => {
     const done = isLeaveCompleted(it), rej = isLeaveRejected(it);
     if (ls === '진행중' && (done || rej)) return false;
@@ -1142,16 +1212,16 @@ function renderLeaveTab(root) {
   }
   if (filtered.length === 0) html += `<div class="card" style="text-align:center; color:#6b7280;">해당 상태의 결재 내역이 없습니다.</div>`;
   filtered.forEach(it => {
-    const isFinalDone = isLeaveCompleted(it), isAuthor = (it.requester === db.user.name), isManager = LEAVE_MANAGERS.includes(db.user.name), isNight = (it.type === '야근');
+    const isFinalDone = isLeaveCompleted(it), isAuthor = (it.requester === db.user.name), isNight = (it.type === '야근');
     let stepBtn = '';
     if (!isLeaveRejected(it) && !isFinalDone) {
-      if (it.step1 === '대기' && ['유창범', '송창길'].includes(db.user.name)) stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeave(${it.id},1,'반려')">반려</button>`;
-      else if (it.step1 === '승인' && it.step2 === '대기' && db.user.name === '민숙희') stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeave(${it.id},2,'반려')">반려</button>`;
-      else if (it.step2 === '승인' && it.step3 === '대기' && db.user.name === '김명환') stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeave(${it.id},3,'반려')">반려</button>`;
-      else if (!isNight && it.step3 === '승인' && it.step4 === '대기' && db.user.name === '이종택') stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeave(${it.id},4,'반려')">반려</button>`;
+      if (it.step1 === '대기' && canApproveLeaveStep(it, 1)) stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeave(${it.id},1,'반려')">반려</button>`;
+      if (it.step1 === '승인' && it.step2 === '대기' && canApproveLeaveStep(it, 2)) stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeave(${it.id},2,'반려')">반려</button>`;
+      if (it.step2 === '승인' && it.step3 === '대기' && canApproveLeaveStep(it, 3)) stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeave(${it.id},3,'반려')">반려</button>`;
+      if (!isNight && it.step3 === '승인' && it.step4 === '대기' && canApproveLeaveStep(it, 4)) stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeave(${it.id},4,'반려')">반려</button>`;
     }
-    if (isAuthor && !isFinalDone) stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.id})">수정</button>`;
-    if (isAuthor || isManager) stepBtn += `<button class="btn-no" onclick="cancelLeave(${it.id})">${isFinalDone ? '승인 철회(삭제)' : '신청 취소'}</button>`;
+    if ((isAuthor && !isFinalDone) || isAdmin) stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.id})">수정</button>`;
+    if (isAuthor || isAdmin) stepBtn += `<button class="btn-no" onclick="cancelLeave(${it.id})">${isFinalDone ? '승인 철회(삭제)' : '신청 취소'}</button>`;
     const finalBadge = isNight ? (it.step3 === '승인' ? badgeHtml('승인완료') : badgeHtml('전무전결')) : badgeHtml(it.step4);
     html += `
       <div class="card">
@@ -1167,16 +1237,17 @@ function renderLeaveTab(root) {
 function openLeaveDetailModal(id) {
   const it = (db.leaveList || []).find(x => x.id === id);
   if (!it) return;
-  const isFinalDone = isLeaveCompleted(it), isAuthor = (it.requester === db.user.name), isManager = LEAVE_MANAGERS.includes(db.user.name), isNight = (it.type === '야근');
+  const isAdmin = isCurrentAdmin();
+  const isFinalDone = isLeaveCompleted(it), isAuthor = (it.requester === db.user.name), isNight = (it.type === '야근');
   let stepBtn = '';
   if (!isLeaveRejected(it) && !isFinalDone) {
-    if (it.step1 === '대기' && ['유창범', '송창길'].includes(db.user.name)) stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},1,'반려')">반려</button>`;
-    else if (it.step1 === '승인' && it.step2 === '대기' && db.user.name === '민숙희') stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},2,'반려')">반려</button>`;
-    else if (it.step2 === '승인' && it.step3 === '대기' && db.user.name === '김명환') stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},3,'반려')">반려</button>`;
-    else if (!isNight && it.step3 === '승인' && it.step4 === '대기' && db.user.name === '이종택') stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},4,'반려')">반려</button>`;
+    if (it.step1 === '대기' && canApproveLeaveStep(it, 1)) stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},1,'반려')">반려</button>`;
+    if (it.step1 === '승인' && it.step2 === '대기' && canApproveLeaveStep(it, 2)) stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},2,'승인')">2차(총무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},2,'반려')">반려</button>`;
+    if (it.step2 === '승인' && it.step3 === '대기' && canApproveLeaveStep(it, 3)) stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},3,'승인')">3차(전무) 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},3,'반려')">반려</button>`;
+    if (!isNight && it.step3 === '승인' && it.step4 === '대기' && canApproveLeaveStep(it, 4)) stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},4,'승인')">최종보고 완료</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},4,'반려')">반려</button>`;
   }
-  if (isAuthor && !isFinalDone) stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.id})">수정</button>`;
-  if (isAuthor || isManager) stepBtn += `<button class="btn-no" onclick="cancelLeave(${it.id})">${isFinalDone ? '승인 철회(삭제)' : '신청 취소'}</button>`;
+  if ((isAuthor && !isFinalDone) || isAdmin) stepBtn += `<button class="btn-edit" onclick="openLeaveEditModal(${it.id})">수정</button>`;
+  if (isAuthor || isAdmin) stepBtn += `<button class="btn-no" onclick="cancelLeave(${it.id})">${isFinalDone ? '승인 철회(삭제)' : '신청 취소'}</button>`;
   const finalBadge = isNight ? (it.step3 === '승인' ? badgeHtml('승인완료') : badgeHtml('전무전결')) : badgeHtml(it.finalStatus || it.step4);
   document.getElementById('modalSheet').innerHTML = `
     <div class="modal-head"><h3>휴가·외근·야근 상세</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
@@ -1244,7 +1315,12 @@ function submitLeaveEdit(id) {
 }
 function cancelLeave(id) {
   const it = (db.leaveList || []).find(x => x.id === id);
-  const isDone = it && isLeaveCompleted(it);
+  if (!it) return;
+  if (it.requester !== db.user.name && !isCurrentAdmin()) {
+    showToast('신청자 본인 또는 관리자만 취소할 수 있습니다.', true);
+    return;
+  }
+  const isDone = isLeaveCompleted(it);
   const msg = isDone ? '승인 완료된 결재를 철회(시트 포함 삭제)하시겠습니까?' : '신청한 결재를 취소(시트 포함 삭제)하시겠습니까?';
   showConfirm(msg, function() {
     closeModal();
@@ -1256,6 +1332,10 @@ function cancelLeave(id) {
 function processLeaveApproval(id, step, action, closeAfter) {
   const it = (db.leaveList || []).find(x => x.id === id);
   if (!it) return;
+  if (!canApproveLeaveStep(it, step)) {
+    showToast('해당 결재 단계의 권한이 없습니다.', true);
+    return;
+  }
   const patch = {};
   if (step === 1) { patch.step1 = action; patch.final_status = (action === '반려') ? '반려' : '결재진행중'; }
   else if (step === 2) { patch.step2 = action; patch.final_status = (action === '반려') ? '반려' : '결재진행중'; }
@@ -1270,7 +1350,7 @@ function approveLeave(id, step, action) { showConfirm(`[${action}] 처리하시�
 /* ================= 공지사항 & 조직도 ================= */
 function toggleOrgDetail(idx) { selectedOrgIdx = (selectedOrgIdx === idx) ? null : idx; renderNoticeOrgTab(document.getElementById('mainContent')); }
 function renderNoticeOrgTab(root) {
-  const canNotice = NOTICE_ADMINS.includes(db.user.name);
+  const canNotice = NOTICE_ADMINS.includes(db.user.name) || isCurrentAdmin();
   let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;"><strong style="font-size:15px;">📢 공지사항</strong>${canNotice ? `<button class="btn-primary" onclick="openNoticeModal()">+ 공지 등록</button>` : ''}</div>`;
   if (!dataLoaded && db.noticeList.length === 0) html += `<div class="card" style="text-align:center; color:#6b7280;">공지사항을 불러오는 중입니다...</div>`;
   else {
