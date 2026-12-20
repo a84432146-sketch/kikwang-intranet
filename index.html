@@ -972,12 +972,29 @@ function renderListOnly() {
     container.innerHTML = html;
   }
 }
+function getProcessPermissions(it) {
+  const cfg = getAuthConfig();
+  const me = db.user.name;
+  const isFullAdmin =
+    cfg.admins.includes(me) ||
+    cfg.finalApprovers.includes(me) ||
+    cfg.execApprovers.includes(me);
+  const isElecLeader = (cfg.teamLeadersByTeam['전기팀'] || []).includes(me);
+  const isMechLeader = (cfg.teamLeadersByTeam['기계팀'] || []).includes(me);
+
+  return {
+    isFullAdmin,
+    canAssignElec: isFullAdmin || isElecLeader,
+    canAssignMech: isFullAdmin || isMechLeader,
+    canElecDone: isFullAdmin || isElecLeader || isSamePerson(it.elecManager, me),
+    canMechDone: isFullAdmin || isMechLeader || isSamePerson(it.mechManager, me)
+  };
+}
+
 function openProcessModal(id) {
   const it = db.scheduleList.find(x => x.id === id);
   if (!it) return;
-  const isAdmin = isCurrentAdmin() || ADMINS_BASE.includes(db.user.name);
-  const canElec = isAdmin || isSamePerson(it.elecManager, db.user.name);
-  const canMech = isAdmin || isSamePerson(it.mechManager, db.user.name);
+  const perm = getProcessPermissions(it);
   const elecOpts = `<option value="">미지정</option>` +
     (it.elecManager && !db.elecTeam.includes(it.elecManager) ? `<option value="${esc(it.elecManager)}" selected>${esc(it.elecManager)}</option>` : '') +
     db.elecTeam.map(n => `<option value="${esc(n)}" ${it.elecManager===n?'selected':''}>${esc(n)}</option>`).join('');
@@ -987,18 +1004,18 @@ function openProcessModal(id) {
   document.getElementById('modalSheet').innerHTML = `
     <div class="modal-head"><h3>일정공정 상세/수정</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
     <div style="font-size:13px; color:#374151; margin-bottom:12px;"><strong>[${esc(it.client)}]</strong> ${esc(it.project)}<br><span style="font-size:12px; color:#6b7280;">접수: ${esc(it.receiptDate)} | 납품: ${esc(it.deliveryDate || '-')} | ${esc(it.workDesc)}</span></div>
-    <div class="fg"><label>작업상태 ${isAdmin ? '' : '(관리자 전용)'}</label>
-      <select id="m_status" ${isAdmin ? '' : 'disabled'}>
+    <div class="fg"><label>작업상태 ${perm.isFullAdmin ? '' : '(결제권자 전용)'}</label>
+      <select id="m_status" ${perm.isFullAdmin ? '' : 'disabled'}>
         <option value="진행" ${it.status==='진행'?'selected':''}>진행</option><option value="완료" ${it.status==='완료'?'selected':''}>완료</option>
         <option value="보류" ${it.status==='보류'?'selected':''}>보류</option><option value="취소" ${it.status==='취소'?'selected':''}>취소</option>
       </select>
     </div>
-    <div class="fg"><label>전기담당 ${isAdmin ? '' : '(관리자 전용)'}</label><select id="m_elecMgr" ${isAdmin ? '' : 'disabled'}>${elecOpts}</select></div>
-    <div class="fg"><label>기계담당 ${isAdmin ? '' : '(관리자 전용)'}</label><select id="m_mechMgr" ${isAdmin ? '' : 'disabled'}>${mechOpts}</select></div>
-    <div class="fg"><label>완료 체크 (담당자 본인 또는 관리자)</label>
+    <div class="fg"><label>전기담당 ${perm.canAssignElec ? '' : '(전기팀장·결제권자 전용)'}</label><select id="m_elecMgr" ${perm.canAssignElec ? '' : 'disabled'}>${elecOpts}</select></div>
+    <div class="fg"><label>기계담당 ${perm.canAssignMech ? '' : '(기계팀장·결제권자 전용)'}</label><select id="m_mechMgr" ${perm.canAssignMech ? '' : 'disabled'}>${mechOpts}</select></div>
+    <div class="fg"><label>완료 체크 (담당자 본인 또는 해당 팀 결제권자)</label>
       <div class="chk-row">
-        <label><input type="checkbox" id="m_elecDone" ${it.elecDone?'checked':''} ${canElec?'':'disabled'}> 전기완료</label>
-        <label><input type="checkbox" id="m_mechDone" ${it.mechDone?'checked':''} ${canMech?'':'disabled'}> 기계완료</label>
+        <label><input type="checkbox" id="m_elecDone" ${it.elecDone?'checked':''} ${perm.canElecDone?'':'disabled'}> 전기완료</label>
+        <label><input type="checkbox" id="m_mechDone" ${it.mechDone?'checked':''} ${perm.canMechDone?'':'disabled'}> 기계완료</label>
       </div>
     </div>
     <div class="fg"><label>특이사항 (전 직원 작성 가능)</label><textarea id="m_remark" rows="3" placeholder="특이사항을 입력하세요">${esc(it.remark)}</textarea></div>
@@ -1006,30 +1023,27 @@ function openProcessModal(id) {
   `;
   openModal();
 }
+
 function saveProcess(id) {
   const it = db.scheduleList.find(x => x.id === id);
   if (!it) return;
-  const isAdmin = isCurrentAdmin() || ADMINS_BASE.includes(db.user.name);
-  const canElec = isAdmin || isSamePerson(it.elecManager, db.user.name);
-  const canMech = isAdmin || isSamePerson(it.mechManager, db.user.name);
+  const perm = getProcessPermissions(it);
   const patch = { remark: document.getElementById('m_remark').value, updated_at: new Date().toISOString() };
   let nextStatus = it.status;
-  if (isAdmin) {
-    nextStatus = document.getElementById('m_status').value;
-    patch.elec_manager = document.getElementById('m_elecMgr').value;
-    patch.mech_manager = document.getElementById('m_mechMgr').value;
-  }
+  if (perm.isFullAdmin) nextStatus = document.getElementById('m_status').value;
+  if (perm.canAssignElec) patch.elec_manager = document.getElementById('m_elecMgr').value;
+  if (perm.canAssignMech) patch.mech_manager = document.getElementById('m_mechMgr').value;
   let elecDone = it.elecDone;
-  if (canElec) { elecDone = document.getElementById('m_elecDone').checked; patch.elec_done = elecDone; }
+  if (perm.canElecDone) { elecDone = document.getElementById('m_elecDone').checked; patch.elec_done = elecDone; }
   let mechDone = it.mechDone;
-  if (canMech) { mechDone = document.getElementById('m_mechDone').checked; patch.mech_done = mechDone; }
+  if (perm.canMechDone) { mechDone = document.getElementById('m_mechDone').checked; patch.mech_done = mechDone; }
   if (elecDone && mechDone) nextStatus = '완료';
-  if (isAdmin || ((canElec || canMech) && elecDone && mechDone)) patch.status = nextStatus;
+  if (perm.isFullAdmin || ((perm.canElecDone || perm.canMechDone) && elecDone && mechDone)) patch.status = nextStatus;
   sbFetch('schedules?id=eq.' + id, { method: 'PATCH', body: patch })
     .then(() => { closeModal(); showToast('저장되었습니다.'); refreshData(true); })
     .catch(e => showToast('오류: ' + e.message, true));
 }
-
+ 
 /* ================= 업무공유 등록 / 수정 / 취소(시트 원본 삭제 연동) ================= */
 function openShareCreateModal() {
   const canElec = getElecApprovers().includes(db.user.name);
