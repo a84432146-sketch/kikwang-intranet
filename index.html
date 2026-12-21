@@ -18,10 +18,11 @@
   .login-card p { margin: 0 0 20px; font-size: 13px; color: #4b5563; }
   .pin-input { width: 100%; height: 48px; font-size: 20px; text-align: center; letter-spacing: 6px; border: 2px solid #9ca3af; border-radius: 10px; outline: none; margin-bottom: 12px; }
   .pin-input:focus { border-color: #374151; }
-  .topbar { position: sticky; top: 0; z-index: 30; background: #374151; color: #ffffff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; }
-  .topbar-title { font-size: 16px; font-weight: bold; }
-  .topbar-user { font-size: 12px; color: #e5e7eb; margin-top: 2px; }
-  .btn-sm { background: #4b5563; color: #fff; border: none; border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .topbar { position: sticky; top: 0; z-index: 30; background: #374151; color: #ffffff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .topbar-title { font-size: 15px; font-weight: bold; }
+  .topbar-user { font-size: 11.5px; color: #e5e7eb; margin-top: 2px; }
+  .btn-sm { background: #4b5563; color: #fff; border: none; border-radius: 6px; padding: 6px 9px; font-size: 11.5px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+  .btn-sm.push-on { background: #15803d; color: #ffffff; }
   .content { padding: 12px; max-width: 760px; margin: 0 auto; }
   .toolbar { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
   .toolbar input, .toolbar select { flex: 1; min-width: 110px; height: 40px; padding: 0 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; background: #fff; }
@@ -152,7 +153,8 @@
         <div class="topbar-title">기광엔지니어링 인트라넷</div>
         <div id="userInfo" class="topbar-user"></div>
       </div>
-      <div style="display:flex; gap:6px;">
+      <div style="display:flex; gap:5px;">
+        <button class="btn-sm" id="pushToggleBtn" onclick="enablePushNotifications()">🔔 알림켜기</button>
         <button class="btn-sm" onclick="refreshData(false)">새로고침</button>
         <button class="btn-sm" onclick="doLogout()">로그아웃</button>
       </div>
@@ -183,11 +185,92 @@
 <script>
 const SUPABASE_URL = 'https://yuvoldqfdhaywhvcyyvi.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_2FIDxSD-76H2JUzyfhxcyA_aZGhxG-5';
+const VAPID_PUBLIC_KEY = '7OrKhCNQF0dmlatSkxfFJhriyKSwrCyCKhgn37mV4lM';
+
 (function initPwa() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(function() {});
   }
 })();
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+function updatePushBtnUI(isOn) {
+  const btn = document.getElementById('pushToggleBtn');
+  if (!btn) return;
+  if (isOn) {
+    btn.textContent = '🔔 알림ON';
+    btn.classList.add('push-on');
+  } else {
+    btn.textContent = '🔔 알림켜기';
+    btn.classList.remove('push-on');
+  }
+}
+
+async function syncPushSubscription(silent) {
+  if (!currentUser) return;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    if (!silent) showToast('이 브라우저는 푸시 알림을 지원하지 않습니다. (아이폰은 홈 화면에 추가 후 실행)', true);
+    return;
+  }
+  const pubKey = String(VAPID_PUBLIC_KEY || '').trim();
+  if (!pubKey || pubKey.indexOf('여기에_') !== -1) {
+    if (!silent) showToast('VAPID_PUBLIC_KEY 설정이 필요합니다.', true);
+    return;
+  }
+  try {
+    let perm = Notification.permission;
+    if (perm === 'default' && !silent) {
+      perm = await Notification.requestPermission();
+    }
+    if (perm !== 'granted') {
+      updatePushBtnUI(false);
+      if (!silent) showToast('알림 권한이 차단되어 있습니다. 브라우저 설정에서 허용해 주세요.', true);
+      return;
+    }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(pubKey)
+      });
+    }
+    const subJson = sub.toJSON();
+    if (!subJson || !subJson.endpoint || !subJson.keys) return;
+    await sbFetch('push_subscriptions?on_conflict=endpoint', {
+      method: 'POST',
+      headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+      body: {
+        user_name: currentUser.name,
+        team: currentUser.team || '',
+        endpoint: subJson.endpoint,
+        p256dh: subJson.keys.p256dh,
+        auth: subJson.keys.auth,
+        updated_at: new Date().toISOString()
+      }
+    });
+    updatePushBtnUI(true);
+    if (!silent) showToast('푸시 알림이 활성화되었습니다.');
+  } catch (e) {
+    updatePushBtnUI(false);
+    if (!silent) showToast('알림 설정 오류: ' + e.message, true);
+  }
+}
+
+function enablePushNotifications() {
+  syncPushSubscription(false);
+}
+
 function sbFetch(path, options) {
   const baseUrl = String(SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const anonKey = String(SUPABASE_ANON_KEY || '').trim();
@@ -291,7 +374,6 @@ const FALLBACK_AUTH = {
     '기계팀': ['송창길', '최원석']
   }
 };
-const ADMINS_BASE = ['김명환', '이종택', '유민환', '유창범', '송창길', '최원석', '이준서'];
 const NOTICE_ADMINS = ['민숙희', '이종택', '김명환', '이준서'];
 
 function getAuthConfig() {
@@ -340,6 +422,24 @@ function canApproveLeaveStep(it, step) {
   if (step === 3) return cfg.execApprovers.includes(me);
   if (step === 4) return cfg.finalApprovers.includes(me);
   return false;
+}
+function getProcessPermissions(it) {
+  const cfg = getAuthConfig();
+  const me = db.user.name;
+  const isFullAdmin =
+    cfg.admins.includes(me) ||
+    cfg.finalApprovers.includes(me) ||
+    cfg.execApprovers.includes(me);
+  const isElecLeader = (cfg.teamLeadersByTeam['전기팀'] || []).includes(me);
+  const isMechLeader = (cfg.teamLeadersByTeam['기계팀'] || []).includes(me);
+
+  return {
+    isFullAdmin,
+    canAssignElec: isFullAdmin || isElecLeader,
+    canAssignMech: isFullAdmin || isMechLeader,
+    canElecDone: isFullAdmin || isElecLeader || isSamePerson(it.elecManager, me),
+    canMechDone: isFullAdmin || isMechLeader || isSamePerson(it.mechManager, me)
+  };
 }
 
 function getShareWorkTypes(cat) {
@@ -409,6 +509,7 @@ function doLogin() {
       safeStorageSet('kg_sb_user', JSON.stringify(currentUser));
       setLoginBtnState(false);
       initShellWithOrg(rows);
+      syncPushSubscription(true);
       refreshData(false);
     })
     .catch(function(err) {
@@ -456,7 +557,7 @@ function refreshData(silent) {
   const cutoff1Y = getKstMonthsAgoStr(12);
   Promise.all([
     sbFetch('org_members?select=*&status=eq.재직&order=id.asc'),
-    fetchAllTable('schedules?select=*&and=(or(is_deleted.is.null,is_deleted.eq.false),or(receipt_date.gte.' + cutoff1Y + ',status.eq.진행))&order=receipt_date.desc,id.desc'),
+    fetchAllTable('schedules?select=*&or=(is_deleted.is.null,is_deleted.eq.false)&order=receipt_date.desc,id.desc'),
     fetchAllTable('work_shares?select=*&and=(or(is_deleted.is.null,is_deleted.eq.false),or(receipt_date.gte.' + cutoff1Y + ',progress.eq.대기))&order=receipt_date.desc,id.desc'),
     fetchAllTable('leave_requests?select=*&and=(or(is_deleted.is.null,is_deleted.eq.false),or(request_date.gte.' + cutoff1Y + ',final_status.eq.결재대기,final_status.eq.결재진행중))&order=id.desc'),
     sbFetch('notices?select=*&order=pinned.desc,id.desc&limit=100'),
@@ -503,6 +604,7 @@ function refreshData(silent) {
     });
     db.projectNames = pNames;
     dataLoaded = true;
+    syncPushSubscription(true);
     if (silent && currentTab === 'calendar' && document.getElementById('calDynamicArea')) renderCalendarBody();
     else if (silent && currentTab === 'chat' && document.getElementById('chatMessages')) renderChatMessagesOnly();
     else if (silent && document.getElementById('listContainer')) renderListOnly();
@@ -910,7 +1012,7 @@ function renderListOnly() {
       if (q && !(it.client + ' ' + it.project + ' ' + it.elecManager + ' ' + it.mechManager + ' ' + it.workDesc).toLowerCase().includes(q)) return false;
       return true;
     });
-    let html = `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">최근 1년 ${filtered.length}건 (접수일자 최신순)</div>`;
+    let html = `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">전체 ${filtered.length}건 (접수일자 최신순)</div>`;
     filtered.slice(0, pageLimit).forEach(it => {
       html += `
         <div class="card ${getScheduleRowClass(it)}" onclick="openProcessModal(${it.id})">
@@ -972,25 +1074,6 @@ function renderListOnly() {
     container.innerHTML = html;
   }
 }
-function getProcessPermissions(it) {
-  const cfg = getAuthConfig();
-  const me = db.user.name;
-  const isFullAdmin =
-    cfg.admins.includes(me) ||
-    cfg.finalApprovers.includes(me) ||
-    cfg.execApprovers.includes(me);
-  const isElecLeader = (cfg.teamLeadersByTeam['전기팀'] || []).includes(me);
-  const isMechLeader = (cfg.teamLeadersByTeam['기계팀'] || []).includes(me);
-
-  return {
-    isFullAdmin,
-    canAssignElec: isFullAdmin || isElecLeader,
-    canAssignMech: isFullAdmin || isMechLeader,
-    canElecDone: isFullAdmin || isElecLeader || isSamePerson(it.elecManager, me),
-    canMechDone: isFullAdmin || isMechLeader || isSamePerson(it.mechManager, me)
-  };
-}
-
 function openProcessModal(id) {
   const it = db.scheduleList.find(x => x.id === id);
   if (!it) return;
@@ -1023,7 +1106,6 @@ function openProcessModal(id) {
   `;
   openModal();
 }
-
 function saveProcess(id) {
   const it = db.scheduleList.find(x => x.id === id);
   if (!it) return;
@@ -1043,8 +1125,8 @@ function saveProcess(id) {
     .then(() => { closeModal(); showToast('저장되었습니다.'); refreshData(true); })
     .catch(e => showToast('오류: ' + e.message, true));
 }
- 
-/* ================= 업무공유 등록 / 수정 / 취소(시트 원본 삭제 연동) ================= */
+
+/* ================= 업무공유 등록 / 수정 / 취소 ================= */
 function openShareCreateModal() {
   const canElec = getElecApprovers().includes(db.user.name);
   const canMech = getMechApprovers().includes(db.user.name);
