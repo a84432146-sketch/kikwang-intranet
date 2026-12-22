@@ -189,7 +189,7 @@ const VAPID_PUBLIC_KEY = 'BJ6TBSuOahyMKrkXhlwJx7F_8tHxOufN0pBw_hFZ_lWo6FRVSIyg2d
 
 (function initPwa() {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(function() {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function() {});
   }
 })();
 
@@ -218,8 +218,8 @@ function updatePushBtnUI(isOn) {
 
 async function syncPushSubscription(silent) {
   if (!currentUser) return;
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    if (!silent) showToast('이 브라우저는 푸시 알림을 지원하지 않습니다. (아이폰은 홈 화면에 추가 후 실행)', true);
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') {
+    if (!silent) showToast('이 환경은 푸시 알림을 지원하지 않습니다. (아이폰은 사파리에서 홈 화면에 추가 후 실행)', true);
     return;
   }
   const pubKey = String(VAPID_PUBLIC_KEY || '').trim();
@@ -234,19 +234,25 @@ async function syncPushSubscription(silent) {
     }
     if (perm !== 'granted') {
       updatePushBtnUI(false);
-      if (!silent) showToast('알림 권한이 차단되어 있습니다. 브라우저 설정에서 허용해 주세요.', true);
+      if (!silent) showToast('알림 권한이 허용되지 않았습니다. 브라우저 설정에서 알림을 허용해 주세요.', true);
       return;
     }
-    const reg = await navigator.serviceWorker.ready;
-    let sub = await reg.pushManager.getSubscription();
+    const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+    await reg.update().catch(() => {});
+    const swReg = await navigator.serviceWorker.ready;
+
+    let sub = await swReg.pushManager.getSubscription();
     if (!sub) {
-      sub = await reg.pushManager.subscribe({
+      sub = await swReg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(pubKey)
       });
     }
     const subJson = sub.toJSON();
-    if (!subJson || !subJson.endpoint || !subJson.keys) return;
+    if (!subJson || !subJson.endpoint || !subJson.keys) {
+      if (!silent) showToast('기기 푸시 토큰을 생성하지 못했습니다.', true);
+      return;
+    }
     await sbFetch('push_subscriptions?on_conflict=endpoint', {
       method: 'POST',
       headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
@@ -294,6 +300,7 @@ function sbFetch(path, options) {
     return text ? JSON.parse(text) : null;
   });
 }
+
 function fetchAllTable(pathBase) {
   const pageSize = 1000;
   let all = [];
@@ -309,6 +316,7 @@ function fetchAllTable(pathBase) {
   }
   return loadPage(0);
 }
+
 function safeStorageGet(key) {
   try { return localStorage.getItem(key) || ''; } catch (e) {}
   try { return sessionStorage.getItem(key) || ''; } catch (e) {}
@@ -322,6 +330,7 @@ function safeStorageRemove(key) {
   try { localStorage.removeItem(key); } catch (e) {}
   try { sessionStorage.removeItem(key); } catch (e) {}
 }
+
 let savedUserJson = safeStorageGet('kg_sb_user');
 let currentUser = null;
 if (savedUserJson) { try { currentUser = JSON.parse(savedUserJson); } catch (e) {} }
@@ -331,6 +340,7 @@ let currentTab = 'schedule';
 let pageLimit = 100;
 let selectedOrgIdx = null;
 let toastTimer = null;
+
 function showToast(msg, isError) {
   const box = document.getElementById('toastBox');
   box.textContent = msg;
@@ -356,6 +366,7 @@ function getKstMonthsAgoStr(months) {
   kst.setMonth(kst.getMonth() - months);
   return `${kst.getFullYear()}-${String(kst.getMonth() + 1).padStart(2, '0')}-${String(kst.getDate()).padStart(2, '0')}`;
 }
+
 const todayStrInit = getKstTodayStr();
 const [initY, initM] = todayStrInit.split('-').map(Number);
 let filterState = { scheduleStatus: '전체', scheduleQuery: '', shareFilter: '미승인', shareQuery: '', chatQuery: '', leaveType: '전체', leaveStatus: '진행중' };
@@ -471,6 +482,17 @@ function isSamePerson(mgrVal, fullName) {
   const parts = m.split(/[\/,\s]+/);
   return parts.some(p => p && p.length >= 2 && (p === f || (f.length >= 3 && f.slice(1) === p)));
 }
+function splitManagers(val) {
+  return String(val || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 2);
+}
+function buildManagerOpts(teamList, selectedVal) {
+  let html = `<option value="">미지정</option>`;
+  if (selectedVal && !teamList.includes(selectedVal)) {
+    html += `<option value="${esc(selectedVal)}" selected>${esc(selectedVal)}</option>`;
+  }
+  html += teamList.map(n => `<option value="${esc(n)}" ${selectedVal === n ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  return html;
+}
 function getScheduleRowClass(it) {
   const oneDone = (!!it.elecDone !== !!it.mechDone);
   if (oneDone) return 'row-red';
@@ -478,6 +500,7 @@ function getScheduleRowClass(it) {
   if (it.status === '완료') return 'row-yellow';
   return '';
 }
+
 function setLoginBtnState(loading) {
   const btn = document.getElementById('loginBtn');
   if (!btn) return;
@@ -552,6 +575,7 @@ function doLogout(errMsg) {
   document.getElementById('pinInput').value = '';
   if (errMsg) document.getElementById('loginErr').textContent = errMsg;
 }
+
 function refreshData(silent) {
   if (!currentUser) return;
   const cutoff1Y = getKstMonthsAgoStr(12);
@@ -561,7 +585,7 @@ function refreshData(silent) {
     fetchAllTable('work_shares?select=*&and=(or(is_deleted.is.null,is_deleted.eq.false),or(receipt_date.gte.' + cutoff1Y + ',progress.eq.대기))&order=receipt_date.desc,id.desc'),
     fetchAllTable('leave_requests?select=*&and=(or(is_deleted.is.null,is_deleted.eq.false),or(request_date.gte.' + cutoff1Y + ',final_status.eq.결재대기,final_status.eq.결재진행중))&order=id.desc'),
     sbFetch('notices?select=*&order=pinned.desc,id.desc&limit=100'),
-    fetchAllTable('projects?select=project_name,client,structure&order=id.desc')
+    fetchAllTable('projects?select=project_name,client,area,floor,structure&order=id.desc')
   ])
   .then(function([orgRows, schRows, shareRows, leaveRows, noticeRows, projRows]) {
     if (!currentUser) return;
@@ -615,6 +639,7 @@ function refreshData(silent) {
     else showToast('데이터 동기화 오류: ' + err.message, true);
   });
 }
+
 function setTab(tab) {
   currentTab = tab; pageLimit = 100;
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -631,6 +656,7 @@ function badgeHtml(text) {
 function esc(str) {
   return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
+
 function render() {
   if (!db) return;
   const root = document.getElementById('mainContent');
@@ -781,9 +807,11 @@ function pickChatProject(name) {
 }
 function findProjectMeta(projectName) {
   const clean = String(projectName || '').trim();
-  if (!clean || !db || !db.projectsList) return { client: '', structure: '' };
+  if (!clean || !db || !db.projectsList) return { client: '', area: '', floor: '', structure: '' };
   const hit = db.projectsList.find(p => String(p.project_name || '').trim() === clean);
-  return hit ? { client: hit.client || '', structure: hit.structure || '' } : { client: '', structure: '' };
+  return hit
+    ? { client: hit.client || '', area: hit.area || '', floor: hit.floor || '', structure: hit.structure || '' }
+    : { client: '', area: '', floor: '', structure: '' };
 }
 function submitChatMessage() {
   const projInput = document.getElementById('chatProjInput');
@@ -975,11 +1003,16 @@ function renderCalendarBody() {
     targetEvents.slice(0, 100).forEach(ev => {
       const it = ev.raw;
       if (ev.kind === 'schedule') {
+        const meta = findProjectMeta(it.project);
         html += `
           <div class="card ${getScheduleRowClass(it)}" onclick="openProcessModal(${it.id})">
             <div class="card-top"><div class="card-client"><span class="badge b-blue">일정DB</span> ${esc(it.client || '-')} · 납품 ${esc(it.deliveryDate)}</div>${badgeHtml(it.status)}</div>
             <div class="card-title">${esc(it.project)}</div>
-            <div class="card-meta">⚡ 전기: ${esc(it.elecManager || '미지정')} ${it.elecDone ? '✅' : '⏳'} &nbsp;/&nbsp; ⚙️ 기계: ${esc(it.mechManager || '미지정')} ${it.mechDone ? '✅' : '⏳'}${it.remark ? `<br>💬 특이사항: ${esc(it.remark)}` : ''}</div>
+            <div class="card-meta">
+              📐 연면적: ${esc(meta.area || '-')} | 🏢 층수: ${esc(meta.floor || '-')}
+              ${it.workDesc ? `<br>📝 작업내용: ${esc(it.workDesc)}` : ''}<br>
+              ⚡ 전기: ${esc(it.elecManager || '미지정')} ${it.elecDone ? '✅' : '⏳'} &nbsp;/&nbsp; ⚙️ 기계: ${esc(it.mechManager || '미지정')} ${it.mechDone ? '✅' : '⏳'}${it.remark ? `<br>💬 특이사항: ${esc(it.remark)}` : ''}
+            </div>
           </div>
         `;
       } else {
@@ -1014,12 +1047,15 @@ function renderListOnly() {
     });
     let html = `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">전체 ${filtered.length}건 (접수일자 최신순)</div>`;
     filtered.slice(0, pageLimit).forEach(it => {
+      const meta = findProjectMeta(it.project);
       html += `
         <div class="card ${getScheduleRowClass(it)}" onclick="openProcessModal(${it.id})">
           <div class="card-top"><div class="card-client">${esc(it.client || '-')} · ${esc(it.receiptDate)}</div>${badgeHtml(it.status)}</div>
           <div class="card-title">${esc(it.project)}</div>
           <div class="card-meta">
             납품: <strong>${esc(it.deliveryDate || '-')}</strong> | 구분: ${esc(it.workType || '-')} (${esc(it.orderType || '-')})<br>
+            📐 연면적: ${esc(meta.area || '-')} | 🏢 층수: ${esc(meta.floor || '-')}
+            ${it.workDesc ? `<br>📝 작업내용: ${esc(it.workDesc)}` : ''}<br>
             ⚡ 전기: ${esc(it.elecManager || '미지정')} ${it.elecDone ? '✅' : '⏳'} &nbsp;/&nbsp; ⚙️ 기계: ${esc(it.mechManager || '미지정')} ${it.mechDone ? '✅' : '⏳'}
             ${it.remark ? `<br>💬 특이사항: ${esc(it.remark)}` : ''}
           </div>
@@ -1074,27 +1110,44 @@ function renderListOnly() {
     container.innerHTML = html;
   }
 }
+
 function openProcessModal(id) {
   const it = db.scheduleList.find(x => x.id === id);
   if (!it) return;
   const perm = getProcessPermissions(it);
-  const elecOpts = `<option value="">미지정</option>` +
-    (it.elecManager && !db.elecTeam.includes(it.elecManager) ? `<option value="${esc(it.elecManager)}" selected>${esc(it.elecManager)}</option>` : '') +
-    db.elecTeam.map(n => `<option value="${esc(n)}" ${it.elecManager===n?'selected':''}>${esc(n)}</option>`).join('');
-  const mechOpts = `<option value="">미지정</option>` +
-    (it.mechManager && !db.mechTeam.includes(it.mechManager) ? `<option value="${esc(it.mechManager)}" selected>${esc(it.mechManager)}</option>` : '') +
-    db.mechTeam.map(n => `<option value="${esc(n)}" ${it.mechManager===n?'selected':''}>${esc(n)}</option>`).join('');
+  const meta = findProjectMeta(it.project);
+  const [elec1 = '', elec2 = ''] = splitManagers(it.elecManager);
+  const [mech1 = '', mech2 = ''] = splitManagers(it.mechManager);
+
   document.getElementById('modalSheet').innerHTML = `
     <div class="modal-head"><h3>일정공정 상세/수정</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
-    <div style="font-size:13px; color:#374151; margin-bottom:12px;"><strong>[${esc(it.client)}]</strong> ${esc(it.project)}<br><span style="font-size:12px; color:#6b7280;">접수: ${esc(it.receiptDate)} | 납품: ${esc(it.deliveryDate || '-')} | ${esc(it.workDesc)}</span></div>
+    <div style="font-size:13px; color:#374151; margin-bottom:12px; line-height:1.5;">
+      <strong>[${esc(it.client)}]</strong> ${esc(it.project)}<br>
+      <span style="font-size:12px; color:#6b7280;">
+        접수: ${esc(it.receiptDate)} | 납품: ${esc(it.deliveryDate || '-')} | 연면적: ${esc(meta.area || '-')} | 층수: ${esc(meta.floor || '-')}<br>
+        작업내용: ${esc(it.workDesc || '-')}
+      </span>
+    </div>
     <div class="fg"><label>작업상태 ${perm.isFullAdmin ? '' : '(결제권자 전용)'}</label>
       <select id="m_status" ${perm.isFullAdmin ? '' : 'disabled'}>
         <option value="진행" ${it.status==='진행'?'selected':''}>진행</option><option value="완료" ${it.status==='완료'?'selected':''}>완료</option>
         <option value="보류" ${it.status==='보류'?'selected':''}>보류</option><option value="취소" ${it.status==='취소'?'selected':''}>취소</option>
       </select>
     </div>
-    <div class="fg"><label>전기담당 ${perm.canAssignElec ? '' : '(전기팀장·결제권자 전용)'}</label><select id="m_elecMgr" ${perm.canAssignElec ? '' : 'disabled'}>${elecOpts}</select></div>
-    <div class="fg"><label>기계담당 ${perm.canAssignMech ? '' : '(기계팀장·결제권자 전용)'}</label><select id="m_mechMgr" ${perm.canAssignMech ? '' : 'disabled'}>${mechOpts}</select></div>
+    <div class="fg">
+      <label>전기담당 (최대 2인) ${perm.canAssignElec ? '' : '(전기팀장·결제권자 전용)'}</label>
+      <div style="display:flex; gap:8px;">
+        <select id="m_elecMgr1" ${perm.canAssignElec ? '' : 'disabled'}>${buildManagerOpts(db.elecTeam, elec1)}</select>
+        <select id="m_elecMgr2" ${perm.canAssignElec ? '' : 'disabled'}>${buildManagerOpts(db.elecTeam, elec2)}</select>
+      </div>
+    </div>
+    <div class="fg">
+      <label>기계담당 (최대 2인) ${perm.canAssignMech ? '' : '(기계팀장·결제권자 전용)'}</label>
+      <div style="display:flex; gap:8px;">
+        <select id="m_mechMgr1" ${perm.canAssignMech ? '' : 'disabled'}>${buildManagerOpts(db.mechTeam, mech1)}</select>
+        <select id="m_mechMgr2" ${perm.canAssignMech ? '' : 'disabled'}>${buildManagerOpts(db.mechTeam, mech2)}</select>
+      </div>
+    </div>
     <div class="fg"><label>완료 체크 (담당자 본인 또는 해당 팀 결제권자)</label>
       <div class="chk-row">
         <label><input type="checkbox" id="m_elecDone" ${it.elecDone?'checked':''} ${perm.canElecDone?'':'disabled'}> 전기완료</label>
@@ -1106,6 +1159,7 @@ function openProcessModal(id) {
   `;
   openModal();
 }
+
 function saveProcess(id) {
   const it = db.scheduleList.find(x => x.id === id);
   if (!it) return;
@@ -1113,8 +1167,16 @@ function saveProcess(id) {
   const patch = { remark: document.getElementById('m_remark').value, updated_at: new Date().toISOString() };
   let nextStatus = it.status;
   if (perm.isFullAdmin) nextStatus = document.getElementById('m_status').value;
-  if (perm.canAssignElec) patch.elec_manager = document.getElementById('m_elecMgr').value;
-  if (perm.canAssignMech) patch.mech_manager = document.getElementById('m_mechMgr').value;
+  if (perm.canAssignElec) {
+    const e1 = document.getElementById('m_elecMgr1').value.trim();
+    const e2 = document.getElementById('m_elecMgr2').value.trim();
+    patch.elec_manager = Array.from(new Set([e1, e2].filter(Boolean))).join(', ');
+  }
+  if (perm.canAssignMech) {
+    const m1 = document.getElementById('m_mechMgr1').value.trim();
+    const m2 = document.getElementById('m_mechMgr2').value.trim();
+    patch.mech_manager = Array.from(new Set([m1, m2].filter(Boolean))).join(', ');
+  }
   let elecDone = it.elecDone;
   if (perm.canElecDone) { elecDone = document.getElementById('m_elecDone').checked; patch.elec_done = elecDone; }
   let mechDone = it.mechDone;
