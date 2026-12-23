@@ -415,6 +415,16 @@ function isCurrentAdmin() {
   if (!db || !db.user) return false;
   return getAuthConfig().admins.includes(db.user.name);
 }
+function isFullApprover() {
+  if (!db || !db.user) return false;
+  const cfg = getAuthConfig();
+  const me = db.user.name;
+  return (
+    cfg.admins.includes(me) ||
+    cfg.finalApprovers.includes(me) ||
+    cfg.execApprovers.includes(me)
+  );
+}
 function getElecApprovers() {
   const cfg = getAuthConfig();
   return Array.from(new Set([...(cfg.teamLeadersByTeam['전기팀'] || []), ...cfg.admins]));
@@ -437,10 +447,7 @@ function canApproveLeaveStep(it, step) {
 function getProcessPermissions(it) {
   const cfg = getAuthConfig();
   const me = db.user.name;
-  const isFullAdmin =
-    cfg.admins.includes(me) ||
-    cfg.finalApprovers.includes(me) ||
-    cfg.execApprovers.includes(me);
+  const isFullAdmin = isFullApprover();
   const isElecLeader = (cfg.teamLeadersByTeam['전기팀'] || []).includes(me);
   const isMechLeader = (cfg.teamLeadersByTeam['기계팀'] || []).includes(me);
 
@@ -1040,12 +1047,19 @@ function renderListOnly() {
     }
     const st = filterState.scheduleStatus;
     const q = filterState.scheduleQuery.trim().toLowerCase();
+    const showCount = isFullApprover();
     const filtered = db.scheduleList.filter(it => {
       if (st !== '전체' && it.status !== st) return false;
-      if (q && !(it.client + ' ' + it.project + ' ' + it.elecManager + ' ' + it.mechManager + ' ' + it.workDesc).toLowerCase().includes(q)) return false;
+      if (q) {
+        const meta = findProjectMeta(it.project);
+        const searchStr = (it.client + ' ' + it.project + ' ' + it.elecManager + ' ' + it.mechManager + ' ' + it.workDesc + ' ' + meta.area + ' ' + meta.floor).toLowerCase();
+        if (!searchStr.includes(q)) return false;
+      }
       return true;
     });
-    let html = `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">전체 ${filtered.length}건 (접수일자 최신순)</div>`;
+    let html = showCount
+      ? `<div style="font-size:12px; color:#4b5563; margin-bottom:8px; font-weight:bold;">전체 ${filtered.length}건 (접수일자 최신순)</div>`
+      : '';
     filtered.slice(0, pageLimit).forEach(it => {
       const meta = findProjectMeta(it.project);
       html += `
@@ -1063,7 +1077,7 @@ function renderListOnly() {
       `;
     });
     if (filtered.length === 0) html += `<div class="card" style="text-align:center; color:#6b7280;">표시할 내역이 없습니다.</div>`;
-    else if (filtered.length > pageLimit) html += `<button class="btn-more" onclick="pageLimit+=100; renderListOnly();">더보기 (${pageLimit} / ${filtered.length}건)</button>`;
+    else if (filtered.length > pageLimit) html += `<button class="btn-more" onclick="pageLimit+=100; renderListOnly();">${showCount ? `더보기 (${pageLimit} / ${filtered.length}건)` : '더보기'}</button>`;
     container.innerHTML = html;
   } else if (currentTab === 'share') {
     if (!dataLoaded && db.shareList.length === 0) {
