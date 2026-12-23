@@ -122,6 +122,11 @@
   .chk-row { display: flex; gap: 16px; align-items: center; margin-top: 6px; }
   .chk-row label { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: bold; }
   .chk-row input[type="checkbox"] { width: 18px; height: 18px; }
+  .att-box { border: 1px solid #d1d5db; border-radius: 8px; background: #f9fafb; padding: 8px; }
+  .att-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 150px; overflow-y: auto; margin-top: 6px; }
+  .att-item { display: flex; align-items: center; gap: 6px; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 6px 8px; font-size: 12.5px; color: #111827; cursor: pointer; }
+  .att-item input[type="checkbox"] { width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
+  .att-summary { font-size: 11.5px; color: #1e40af; font-weight: bold; margin-top: 6px; }
   .suggest-list { border: 1px solid #d1d5db; border-radius: 8px; max-height: 150px; overflow-y: auto; margin-top: 4px; background: #fff; display: none; }
   .suggest-item { padding: 8px 10px; font-size: 13px; border-bottom: 1px solid #f3f4f6; cursor: pointer; }
   .suggest-item:hover { background: #f3f4f6; }
@@ -846,7 +851,7 @@ function renderCalendarShell(root) {
     <div class="cal-filter-box">
       <div class="chip-row" id="calChips"></div>
       <div class="toolbar" style="margin-bottom:0;">
-        <input type="text" id="calNameInput" placeholder="이름 검색 (담당자·신청자·프로젝트)" value="${esc(calState.nameQuery)}">
+        <input type="text" id="calNameInput" placeholder="이름 검색 (담당자·신청자·참석자·프로젝트)" value="${esc(calState.nameQuery)}">
       </div>
       <div class="date-range-row">
         <input type="date" id="calStartInput" value="${esc(calState.startDate)}">
@@ -1023,11 +1028,17 @@ function renderCalendarBody() {
           </div>
         `;
       } else {
+        const parsed = parseLeaveReason(it.reason);
         html += `
           <div class="card" onclick="openLeaveDetailModal(${it.id})">
             <div class="card-top"><div class="card-client"><span class="badge b-yellow">${esc(it.type)}</span> ${esc(it.requester)} (${esc(it.team)})</div>${badgeHtml(it.finalStatus || '결재대기')}</div>
             <div class="card-title">${esc(it.startDate)} ~ ${esc(it.endDate)}</div>
-            <div class="card-meta">사유: ${esc(it.reason)}</div>
+            <div class="card-meta">
+              ${parsed.place ? `📍 장소: ${esc(parsed.place)}<br>` : ''}
+              ${parsed.time ? `⏰ 시간: ${esc(parsed.time)}<br>` : ''}
+              ${parsed.attendees.length ? `👥 참석자: ${esc(parsed.attendees.join(', '))}<br>` : ''}
+              사유: ${esc(parsed.cleanReason || '-')}
+            </div>
           </div>
         `;
       }
@@ -1344,7 +1355,126 @@ function approveShare(id, side, action) {
   });
 }
 
-/* ================= 휴가·외근·야근 결재 ================= */
+/* ================= 휴가·외근·야근 결재 (외근·출장 중복참석자·장소·시간 연동) ================= */
+function parseLeaveReason(raw) {
+  const txt = String(raw || '');
+  let place = '', time = '', timeStart = '', timeEnd = '', attendees = [];
+  const lines = txt.split(/\r?\n/);
+  let bodyLines = lines.slice();
+
+  if (lines.length > 0 && /^\[(장소|시간|참석자|중복참석자|동행):/.test(lines[0].trim())) {
+    const header = lines[0];
+    const mPlace = header.match(/\[장소:\s*([^\]]*)\]/);
+    if (mPlace) place = mPlace[1].trim();
+    const mTime = header.match(/\[시간:\s*([^\]]*)\]/);
+    if (mTime) {
+      time = mTime[1].trim();
+      const parts = time.split('~');
+      timeStart = (parts[0] || '').trim();
+      timeEnd = (parts[1] || '').trim();
+    }
+    const mAtt = header.match(/\[(?:참석자|중복참석자|동행):\s*([^\]]*)\]/);
+    if (mAtt) {
+      attendees = mAtt[1].split(',').map(s => s.trim()).filter(Boolean);
+    }
+    bodyLines = lines.slice(1);
+  }
+  return {
+    place,
+    time,
+    timeStart,
+    timeEnd,
+    attendees,
+    cleanReason: bodyLines.join('\n').trim()
+  };
+}
+
+function buildLeaveReasonFromForm() {
+  const type = document.getElementById('l_type').value;
+  const reason = document.getElementById('l_reason').value.trim();
+  if (type !== '외근' && type !== '출장') return reason;
+
+  const place = (document.getElementById('l_place') ? document.getElementById('l_place').value : '').trim();
+  const tStart = (document.getElementById('l_timeStart') ? document.getElementById('l_timeStart').value : '').trim();
+  const tEnd = (document.getElementById('l_timeEnd') ? document.getElementById('l_timeEnd').value : '').trim();
+  const checked = Array.from(document.querySelectorAll('#l_attGrid input[type="checkbox"]:checked'))
+    .map(cb => cb.value.trim())
+    .filter(Boolean);
+
+  const tags = [];
+  if (place) tags.push(`[장소: ${place}]`);
+  if (tStart || tEnd) tags.push(`[시간: ${tStart}~${tEnd}]`);
+  if (checked.length > 0) tags.push(`[참석자: ${checked.join(', ')}]`);
+
+  if (tags.length === 0) return reason;
+  return reason ? `${tags.join(' ')}\n${reason}` : tags.join(' ');
+}
+
+function toggleLeaveExtraFields() {
+  const typeEl = document.getElementById('l_type');
+  const box = document.getElementById('leaveExtraBox');
+  if (!typeEl || !box) return;
+  const isField = (typeEl.value === '외근' || typeEl.value === '출장');
+  box.style.display = isField ? 'block' : 'none';
+}
+
+function filterLeaveAttendees(query) {
+  const q = String(query || '').trim().toLowerCase();
+  document.querySelectorAll('#l_attGrid .att-item').forEach(el => {
+    const kw = (el.getAttribute('data-kw') || '').toLowerCase();
+    el.style.display = (!q || kw.includes(q)) ? 'flex' : 'none';
+  });
+}
+
+function updateSelectedAttendeesSummary() {
+  const sumEl = document.getElementById('l_attSummary');
+  if (!sumEl) return;
+  const checked = Array.from(document.querySelectorAll('#l_attGrid input[type="checkbox"]:checked')).map(cb => cb.value);
+  sumEl.textContent = checked.length > 0 ? `선택된 중복 참석자 (${checked.length}명): ${checked.join(', ')}` : '선택된 중복 참석자: 없음';
+}
+
+function renderLeaveExtraFormHtml(excludeName, parsed) {
+  const members = (db && db.orgList ? db.orgList : []).filter(o => o.name && o.name !== excludeName);
+  const selectedSet = new Set(parsed.attendees || []);
+  const gridHtml = members.map(o => {
+    const checked = selectedSet.has(o.name) ? 'checked' : '';
+    const kw = `${o.name} ${o.rank} ${o.team} ${o.dept}`;
+    return `
+      <label class="att-item" data-kw="${esc(kw)}">
+        <input type="checkbox" value="${esc(o.name)}" ${checked} onchange="updateSelectedAttendeesSummary()">
+        <span><strong>${esc(o.name)}</strong> ${esc(o.rank)} <span style="color:#6b7280; font-size:11px;">(${esc(o.team)})</span></span>
+      </label>
+    `;
+  }).join('');
+  const initList = parsed.attendees || [];
+  const initSummary = initList.length > 0 ? `선택된 중복 참석자 (${initList.length}명): ${initList.join(', ')}` : '선택된 중복 참석자: 없음';
+
+  return `
+    <div id="leaveExtraBox" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px; margin-bottom:12px;">
+      <div class="fg">
+        <label>📍 참석 장소</label>
+        <input type="text" id="l_place" placeholder="방문처 또는 회의 장소를 입력하세요" value="${esc(parsed.place || '')}">
+      </div>
+      <div class="fg">
+        <label>⏰ 참석 시간 (시작 ~ 종료)</label>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <input type="time" id="l_timeStart" value="${esc(parsed.timeStart || '')}" style="flex:1;">
+          <span style="font-weight:bold; color:#4b5563;">~</span>
+          <input type="time" id="l_timeEnd" value="${esc(parsed.timeEnd || '')}" style="flex:1;">
+        </div>
+      </div>
+      <div class="fg" style="margin-bottom:0;">
+        <label>👥 중복 참석자 선택 (신청자 외 동행 직원)</label>
+        <div class="att-box">
+          <input type="text" placeholder="이름 또는 소속팀 검색" oninput="filterLeaveAttendees(this.value)" style="height:34px; font-size:12.5px; padding:0 8px;">
+          <div id="l_attGrid" class="att-grid">${gridHtml}</div>
+          <div id="l_attSummary" class="att-summary">${esc(initSummary)}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function isLeaveCompleted(it) {
   return it.step4 === '최종보고완료' || it.finalStatus === '승인완료' || (it.type === '야근' && it.step3 === '승인');
 }
@@ -1385,6 +1515,7 @@ function renderLeaveTab(root) {
   if (filtered.length === 0) html += `<div class="card" style="text-align:center; color:#6b7280;">해당 상태의 결재 내역이 없습니다.</div>`;
   filtered.forEach(it => {
     const isFinalDone = isLeaveCompleted(it), isAuthor = (it.requester === db.user.name), isNight = (it.type === '야근');
+    const parsed = parseLeaveReason(it.reason);
     let stepBtn = '';
     if (!isLeaveRejected(it) && !isFinalDone) {
       if (it.step1 === '대기' && canApproveLeaveStep(it, 1)) stepBtn += `<button class="btn-ok" onclick="approveLeave(${it.id},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeave(${it.id},1,'반려')">반려</button>`;
@@ -1399,7 +1530,13 @@ function renderLeaveTab(root) {
       <div class="card">
         <div class="card-top"><div class="card-client">${esc(it.requester)} (${esc(it.team)}) · ${esc(it.type)}</div>${badgeHtml(it.finalStatus || '결재대기')}</div>
         <div class="card-title">${esc(it.startDate)} ~ ${esc(it.endDate)}</div>
-        <div class="card-meta">사유: ${esc(it.reason)}<br>1차: ${badgeHtml(it.step1)} → 2차: ${badgeHtml(it.step2)} → 3차: ${badgeHtml(it.step3)} → 최종: ${finalBadge}</div>
+        <div class="card-meta">
+          ${parsed.place ? `📍 장소: ${esc(parsed.place)}<br>` : ''}
+          ${parsed.time ? `⏰ 시간: ${esc(parsed.time)}<br>` : ''}
+          ${parsed.attendees.length ? `👥 중복 참석자: ${esc(parsed.attendees.join(', '))}<br>` : ''}
+          사유: ${esc(parsed.cleanReason || '-')}<br>
+          1차: ${badgeHtml(it.step1)} → 2차: ${badgeHtml(it.step2)} → 3차: ${badgeHtml(it.step3)} → 최종: ${finalBadge}
+        </div>
         ${stepBtn ? `<div class="action-row">${stepBtn}</div>` : ''}
       </div>
     `;
@@ -1411,6 +1548,7 @@ function openLeaveDetailModal(id) {
   if (!it) return;
   const isAdmin = isCurrentAdmin();
   const isFinalDone = isLeaveCompleted(it), isAuthor = (it.requester === db.user.name), isNight = (it.type === '야근');
+  const parsed = parseLeaveReason(it.reason);
   let stepBtn = '';
   if (!isLeaveRejected(it) && !isFinalDone) {
     if (it.step1 === '대기' && canApproveLeaveStep(it, 1)) stepBtn += `<button class="btn-ok" onclick="approveLeaveFromModal(${it.id},1,'승인')">1차 승인</button><button class="btn-no" onclick="approveLeaveFromModal(${it.id},1,'반려')">반려</button>`;
@@ -1427,7 +1565,10 @@ function openLeaveDetailModal(id) {
       <div><strong>신청자:</strong> ${esc(it.requester)} (${esc(it.dept)} · ${esc(it.team)})</div>
       <div><strong>구분:</strong> ${esc(it.type)}</div>
       <div><strong>기간:</strong> ${esc(it.startDate)} ~ ${esc(it.endDate)}</div>
-      <div><strong>사유:</strong> ${esc(it.reason)}</div>
+      ${parsed.place ? `<div><strong>참석 장소:</strong> ${esc(parsed.place)}</div>` : ''}
+      ${parsed.time ? `<div><strong>참석 시간:</strong> ${esc(parsed.time)}</div>` : ''}
+      ${parsed.attendees.length ? `<div><strong>중복 참석자:</strong> ${esc(parsed.attendees.join(', '))}</div>` : ''}
+      <div><strong>사유:</strong> ${esc(parsed.cleanReason || '-')}</div>
       <div style="margin-top:8px;"><strong>결재 현황:</strong><br>1차: ${badgeHtml(it.step1)} → 2차: ${badgeHtml(it.step2)} → 3차: ${badgeHtml(it.step3)} → 최종: ${finalBadge}</div>
     </div>
     ${stepBtn ? `<div class="action-row" style="margin-top:16px;">${stepBtn}</div>` : ''}
@@ -1436,52 +1577,66 @@ function openLeaveDetailModal(id) {
 }
 function approveLeaveFromModal(id, step, action) { showConfirm(`[${action}] 처리하시겠습니까?`, () => processLeaveApproval(id, step, action, true)); }
 function openLeaveModal() {
+  const emptyParsed = { place: '', timeStart: '', timeEnd: '', attendees: [], cleanReason: '' };
   document.getElementById('modalSheet').innerHTML = `
     <div class="modal-head"><h3>휴가·외근·야근 신청</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
     <div class="fg"><label>신청자</label><input type="text" value="${esc(db.user.name)}" disabled></div>
-    <div class="fg"><label>구분</label><select id="l_type"><option value="연차">연차</option><option value="반차">반차</option><option value="외근">외근</option><option value="출장">출장</option><option value="야근">야근</option><option value="병가·기타">병가·기타</option></select></div>
+    <div class="fg"><label>구분</label><select id="l_type" onchange="toggleLeaveExtraFields()"><option value="연차">연차</option><option value="반차">반차</option><option value="외근">외근</option><option value="출장">출장</option><option value="야근">야근</option><option value="병가·기타">병가·기타</option></select></div>
     <div class="fg"><label>시작일</label><input type="date" id="l_start"></div>
     <div class="fg"><label>종료일</label><input type="date" id="l_end"></div>
-    <div class="fg"><label>사유</label><textarea id="l_reason" rows="3"></textarea></div>
+    ${renderLeaveExtraFormHtml(db.user.name, emptyParsed)}
+    <div class="fg"><label>사유</label><textarea id="l_reason" rows="3" placeholder="사유 또는 업무 내용을 입력하세요"></textarea></div>
     <button class="btn-primary" style="width:100%; height:44px;" onclick="submitLeave()">결재 요청하기</button>
   `;
   openModal();
+  toggleLeaveExtraFields();
 }
 function openLeaveEditModal(id) {
   const it = (db.leaveList || []).find(x => x.id === id);
   if (!it) return;
+  const parsed = parseLeaveReason(it.reason);
   const typeHtml = ['연차', '반차', '외근', '출장', '야근', '병가·기타'].map(t => `<option value="${t}" ${it.type === t ? 'selected' : ''}>${t}</option>`).join('');
   document.getElementById('modalSheet').innerHTML = `
     <div class="modal-head"><h3>휴가·외근·야근 수정</h3><button class="btn-sm" onclick="closeModal()">닫기</button></div>
     <div class="fg"><label>신청자</label><input type="text" value="${esc(it.requester)}" disabled></div>
-    <div class="fg"><label>구분</label><select id="l_type">${typeHtml}</select></div>
+    <div class="fg"><label>구분</label><select id="l_type" onchange="toggleLeaveExtraFields()">${typeHtml}</select></div>
     <div class="fg"><label>시작일</label><input type="date" id="l_start" value="${esc(it.startDate)}"></div>
     <div class="fg"><label>종료일</label><input type="date" id="l_end" value="${esc(it.endDate)}"></div>
-    <div class="fg"><label>사유</label><textarea id="l_reason" rows="3">${esc(it.reason)}</textarea></div>
+    ${renderLeaveExtraFormHtml(it.requester, parsed)}
+    <div class="fg"><label>사유</label><textarea id="l_reason" rows="3">${esc(parsed.cleanReason)}</textarea></div>
     <div style="font-size:12px; color:#b91c1c; margin-bottom:10px;">※ 내용을 수정하면 1차~최종 결재가 '대기'로 초기화됩니다.</div>
     <button class="btn-primary" style="width:100%; height:44px;" onclick="submitLeaveEdit(${id})">수정 저장하기</button>
   `;
   openModal();
+  toggleLeaveExtraFields();
 }
 function submitLeave() {
-  const type = document.getElementById('l_type').value, startDate = document.getElementById('l_start').value, endDate = document.getElementById('l_end').value, reason = document.getElementById('l_reason').value.trim();
-  if (!startDate || !endDate || !reason) { showToast('시작일, 종료일, 사유를 모두 입력해 주세요.', true); return; }
+  const type = document.getElementById('l_type').value;
+  const startDate = document.getElementById('l_start').value;
+  const endDate = document.getElementById('l_end').value;
+  const rawReason = document.getElementById('l_reason').value.trim();
+  const fullReason = buildLeaveReasonFromForm();
+  if (!startDate || !endDate || !rawReason) { showToast('시작일, 종료일, 사유를 모두 입력해 주세요.', true); return; }
   sbFetch('leave_requests', {
     method: 'POST',
     body: {
       request_date: getKstTodayStr(), requester: db.user.name, team: db.user.team || '', dept: db.user.dept || '',
-      type: type, start_date: startDate, end_date: endDate, reason: reason,
+      type: type, start_date: startDate, end_date: endDate, reason: fullReason,
       step1: '대기', step2: '대기', step3: '대기', step4: '대기', final_status: '결재대기', is_deleted: false
     }
   }).then(() => { closeModal(); showToast('결재 요청이 등록되었습니다.'); refreshData(false); })
     .catch(e => showToast('오류: ' + e.message, true));
 }
 function submitLeaveEdit(id) {
-  const type = document.getElementById('l_type').value, startDate = document.getElementById('l_start').value, endDate = document.getElementById('l_end').value, reason = document.getElementById('l_reason').value.trim();
-  if (!startDate || !endDate || !reason) { showToast('시작일, 종료일, 사유를 모두 입력해 주세요.', true); return; }
+  const type = document.getElementById('l_type').value;
+  const startDate = document.getElementById('l_start').value;
+  const endDate = document.getElementById('l_end').value;
+  const rawReason = document.getElementById('l_reason').value.trim();
+  const fullReason = buildLeaveReasonFromForm();
+  if (!startDate || !endDate || !rawReason) { showToast('시작일, 종료일, 사유를 모두 입력해 주세요.', true); return; }
   sbFetch('leave_requests?id=eq.' + id, {
     method: 'PATCH',
-    body: { type: type, start_date: startDate, end_date: endDate, reason: reason, step1: '대기', step2: '대기', step3: '대기', step4: '대기', final_status: '결재대기' }
+    body: { type: type, start_date: startDate, end_date: endDate, reason: fullReason, step1: '대기', step2: '대기', step3: '대기', step4: '대기', final_status: '결재대기' }
   }).then(() => { closeModal(); showToast('결재 신청이 수정되었습니다.'); refreshData(false); })
     .catch(e => showToast('오류: ' + e.message, true));
 }
