@@ -636,7 +636,7 @@ function refreshData(silent) {
   })
   .catch(function(err) {
     if (!db) doLogout(err.message);
-    else showToast('데이터 동기화 오류: ' + err.message, true);
+    else if (!silent) showToast('데이터 동기화 오류: ' + err.message, true);
   });
 }
 
@@ -1553,6 +1553,11 @@ function openModal() { document.getElementById('modalBg').classList.add('open');
 function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
 document.getElementById('pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 if (currentUser) refreshData(false);
+setInterval(function() {
+  if (currentUser && !document.getElementById('modalBg').classList.contains('open')) {
+    refreshData(true);
+  }
+}, 30000);
 </script>
 </body>
 </html>
